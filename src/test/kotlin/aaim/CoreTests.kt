@@ -44,23 +44,27 @@ object CoreTests {
     }
 
     private fun testHistoryThinner() {
-        val list = ArrayList<HistMsg>()
-        for (t in 1..7) {
-            list.add(HistMsg(role = "user", content = "第${t}轮"))
-            list.add(histMsg(t, if (t % 2 == 0) "read" else "writeFile", "A".repeat(900)))
+        fun history(turns: Int): List<HistMsg> {
+            val list = ArrayList<HistMsg>()
+            for (t in 1..turns) {
+                list.add(HistMsg(role = "user", content = "第${t}轮"))
+                list.add(histMsg(t, if (t % 2 == 0) "read" else "writeFile", "A".repeat(900)))
+            }
+            return list
         }
-        val thin = HistoryThinner.thin(list, keepFullTurns = 2, compactUntilTurns = 5)
-        val calls = thin.flatMap { it.toolCalls }
-        check(calls.none { it.id == "call_1" }, "age>=6 的旧工具组应被整组删除")
-        val mid = calls.firstOrNull { it.id == "call_3" }
-        check(mid != null && mid.arguments.contains("_note") && mid.arguments.contains("/tmp/f3.txt"),
-            "age 3–5 的 writeFile 参数应折成路径占位")
-        val fresh = calls.firstOrNull { it.id == "call_7" }
-        check(fresh != null && fresh.arguments.length > 800, "最近 2 轮工具参数应完整")
-        val list8 = list + listOf(HistMsg(role = "user", content = "第8轮"))
-        val thin8 = HistoryThinner.thin(list8, 2, 5)
-        check(thin == HistoryThinner.thin(list, 2, 5), "同一历史精简必须确定性（保前缀缓存）")
-        check(thin8.take(thin.size) == thin, "新增一轮时已保留的旧前缀必须逐字不变")
+        val h12 = history(12)
+        val thin12 = HistoryThinner.thin(h12, keepFullTurns = 2, compactUntilTurns = 5)
+        val calls = thin12.flatMap { it.toolCalls }
+        check(calls.none { it.id == "call_1" }, "最早纪元应整组删除工具调用与结果")
+        val mid = calls.firstOrNull { it.id == "call_4" }
+        check(mid != null && mid.arguments.contains("_note") && mid.arguments.contains("/tmp/f4.txt"),
+            "刚封存纪元的 writeFile 参数应折成路径占位")
+        val fresh = calls.firstOrNull { it.id == "call_11" }
+        check(fresh != null && fresh.arguments.length > 800, "未封存纪元工具参数应完整")
+        check(thin12 == HistoryThinner.thin(h12, 2, 5), "同一历史精简必须确定性（保前缀缓存）")
+        // 纪元内新增轮次不改变任何旧消息，只在纪元切换那一轮改一个纪元
+        val thin13 = HistoryThinner.thin(history(13), 2, 5)
+        check(thin13.take(thin12.size) == thin12, "纪元内新增一轮时旧前缀必须逐字不变")
     }
 
     private fun testPricing() {
