@@ -3,15 +3,17 @@ package aaim
 import kotlinx.serialization.json.*
 
 /**
- * read/write 内容的渐进式精简（缓存友好）。
+ * read/write 历史内容的「按纪元封存」渐进精简（前缀缓存友好）。
  *
- * 规则按「用户轮次桶」计算，而不是每次全量改写历史：
- *  - 最近 [keepFullTurns] 轮：read/write 参数与结果完整保留；
- *  - 之后到 [compactUntilTurns] 轮：write/edit 参数折成路径占位，read 结果折成长度占位（不删消息，配对不变）；
- *  - 更早轮次：整组删除 read/write 工具调用与对应结果（若该 assistant 有正文，保留正文）。
+ * 为什么不按「距当前轮数」滑动降级：那样每来一轮都会让一批旧消息同时改写，
+ * 前缀缓存频繁失效。这里把用户轮次按固定长度（epochSize = compactUntilTurns - keepFullTurns，
+ * 默认 3 轮）切成纪元，每个纪元只经过 FULL → COMPACT → DROP 三次单调变化：
+ *  - 未封存纪元（最近若干轮）：read/write 参数与结果完整保留；
+ *  - 刚封存纪元：write/edit 参数折成路径占位、read 结果折成长度占位（消息与 tool_calls 配对保持）；
+ *  - 更早纪元：整组删除工具调用与结果（若该 assistant 有正文，保留正文）。
  *
- * 每个历史桶越过阈值时只变化一次，之后固定不变；更早的历史消息逐字保持，
- * 因此前缀缓存命中率稳定（只在少数跨阈值的桶处失效），同时随着轮数增大逐渐删除旧内容。
+ * sealed 每 epochSize 轮才 +1，因此连续多轮里所有已封存历史逐字不变，
+ * 只有跨纪元那一刻、靠近历史尾部的单个纪元变化一次，缓存命中率稳定。
  */
 object HistoryThinner {
     private val CONTENT_TOOLS = setOf(
@@ -43,16 +45,16 @@ object HistoryThinner {
         compactUntilTurns: Int = 5,
     ): List<HistMsg> {
         if (list.size < 8) return list
-        val full = keepFullTurns.coerceAtLeast(0)
-        val compact = compactUntilTurns.coerceAtLeast(full)
-        if (compact <= 0) return list
+        val keepFull = keepFullTurns.coerceAtLeast(0)
+        val epochSize = (compactUntilTurns - keepFull).coerceIn(1, 30)
         val totalUserTurns = list.count { it.role == "user" }
-        if (totalUserTurns <= full) return list
+        if (totalUserTurns <= keepFull + epochSize) return list
+        val sealed = (totalUserTurns - keepFull) / epochSize
         val out = ArrayList<HistMsg>(list.size)
         var bucket = 0
         for (m in list) {
             if (m.role == "user") bucket++
-            val age = totalUserTurns - bucket
+            val epoch = (bucket - 1) / epochSize
             if (m.role != "assistant" || m.toolCalls.isEmpty()) {
                 out.add(m)
                 continue
@@ -62,8 +64,8 @@ object HistoryThinner {
                 continue
             }
             when {
-                age <= full -> out.add(m)
-                age <= compact -> {
+                epoch >= sealed -> out.add(m)                 // 未封存：完整
+                epoch >= sealed - 2 -> {                      // 刚封存：占位
                     val newCalls = m.toolCalls.map { c ->
                         if (c.name in CONTENT_TOOLS) c.copy(arguments = compactArgs(c.name, c.arguments)) else c
                     }
@@ -74,8 +76,7 @@ object HistoryThinner {
                     }
                     out.add(m.copy(toolCalls = newCalls, results = newResults))
                 }
-                else -> {
-                    // 更早轮次整组删除工具调用与结果；有正文则保留正文。
+                else -> {                                     // 更早纪元：整组删除工具调用与结果
                     if (m.content.isNotBlank()) out.add(m.copy(toolCalls = emptyList(), results = emptyMap()))
                 }
             }

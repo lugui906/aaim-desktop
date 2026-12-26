@@ -21,7 +21,7 @@ object CoreTests {
             role = "assistant",
             content = "",
             toolCalls = listOf(
-                ToolCallSpec(id = id, name = tool, arguments = """{"path":"/tmp/f$turn.txt","content":"$content"}""")
+                HistToolCall(id = id, name = tool, arguments = """{"path":"/tmp/f$turn.txt","content":"$content"}""")
             ),
             results = mapOf(id to "X".repeat(900)),
         )
@@ -46,7 +46,7 @@ object CoreTests {
     private fun testHistoryThinner() {
         val list = ArrayList<HistMsg>()
         for (t in 1..7) {
-            list.add(HistMsg(role = "user", content = "第$t轮"))
+            list.add(HistMsg(role = "user", content = "第${t}轮"))
             list.add(histMsg(t, if (t % 2 == 0) "read" else "writeFile", "A".repeat(900)))
         }
         val thin = HistoryThinner.thin(list, keepFullTurns = 2, compactUntilTurns = 5)
@@ -72,7 +72,7 @@ object CoreTests {
         check(proOff.input == 4.5 && proOff.cached == 0.15 && proOff.output == 13.5, "deepseek-v4-pro 空闲官方价")
         check(!Pricing.isPeakNow(java.time.Instant.parse("2026-12-26T02:00:00Z")), "北京时间周六上午应为空闲")
         check(Pricing.isPeakNow(java.time.Instant.parse("2026-12-25T02:00:00Z")), "北京时间周五 10:00 应为高峰")
-        val cny = Pricing.costCny("deepseek-flash", 1_000_000, 0, 1_000_000, false)
+        val cny = Pricing.costCny("deepseek-flash", 1_000_000, 0, 1_000_000, peak = false)
         check(cny != null && kotlin.math.abs(cny - 1.02) < 1e-6, "100 万输入 + 100 万缓存命中 = 1.02 元")
     }
 

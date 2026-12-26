@@ -32,6 +32,16 @@ dependencies {
 
 kotlin { jvmToolchain(17) }
 
+// 零外部依赖的核心自测：离线可跑，CI 用 ./gradlew selfTest 或 ./gradlew check。
+val selfTest = tasks.register<JavaExec>("selfTest") {
+    group = "verification"
+    description = "Run Aaim core logic self-tests without external test dependencies"
+    dependsOn("classes")
+    classpath = sourceSets["main"].runtimeClasspath + sourceSets["test"].output
+    mainClass.set("aaim.CoreTestsKt")
+}
+tasks.named("check") { dependsOn(selfTest) }
+
 application { mainClass.set("aaim.MainKt") }
 
 /*
