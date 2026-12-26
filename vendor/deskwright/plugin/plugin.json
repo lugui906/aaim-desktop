@@ -1,0 +1,134 @@
+{
+  "name": "虚拟屏桌面",
+  "version": "1.1.0",
+  "description": "在用户看不见的第二块屏幕（wayland-deskwright, 1280x720）上启动应用、看窗口、读控件树、点击、填框、打字、截图。用户真实桌面的鼠标、键盘、焦点、任务栏完全不受影响——适合「帮我去操作那个软件」但不想打断用户手头工作的场景。",
+  "tools": [
+    {
+      "name": "screen_status",
+      "description": "查看虚拟屏会话状态：是否在跑、尺寸、独立 HOME、内存占用。不发任何输入、不碰用户桌面。",
+      "command": ["python3", "dw.py", "status"],
+      "timeout_sec": 60,
+      "parameters": {}
+    },
+    {
+      "name": "screen_windows",
+      "description": "列出虚拟屏上当前有哪些窗口（id、程序名、标题、尺寸、位置、是否焦点）。注意：用户真实桌面上的窗口不会出现在这里。",
+      "command": ["python3", "dw.py", "windows"],
+      "timeout_sec": 90,
+      "parameters": {}
+    },
+    {
+      "name": "screen_launch",
+      "description": "在虚拟屏上启动应用并等它出窗口。用户屏幕上不会弹出任何东西。app 传 desktop 文件名（如 org.gnome.gedit、org.gnome.Nautilus），或用 command 传命令行数组。",
+      "command": ["python3", "dw.py", "launch"],
+      "timeout_sec": 180,
+      "parameters": {
+        "app": {
+          "type": "string",
+          "description": "desktop 文件名，可省略 .desktop，例如 org.gnome.gedit"
+        },
+        "command": {
+          "type": "string",
+          "description": "可选，命令行 JSON 数组字符串，例如 [\"xterm\"]。与 app 二选一"
+        }
+      }
+    },
+    {
+      "name": "screen_shot",
+      "description": "截取虚拟屏（1280x720），返回 PNG 路径。只含虚拟屏内容，不含用户真实桌面。",
+      "command": ["python3", "dw.py", "shot"],
+      "timeout_sec": 120,
+      "parameters": {}
+    },
+    {
+      "name": "screen_tree",
+      "description": "读取虚拟屏上某个窗口的控件树：角色、名称、ref、可执行动作。这是「看懂界面」的主力工具——先 tree 看清有什么按钮和输入框，再用 screen_press（按名字点）/ screen_fill（按名字填）。不传 window_id 时取焦点窗口。",
+      "command": ["python3", "dw.py", "tree"],
+      "timeout_sec": 120,
+      "parameters": {
+        "window_id": {
+          "type": "string",
+          "description": "窗口 id，来自 screen_windows；留空取当前焦点窗口"
+        }
+      }
+    },
+    {
+      "name": "screen_text",
+      "description": "读取虚拟屏上前台应用文本框里的文字内容（例如编辑器里写了什么）。",
+      "command": ["python3", "dw.py", "text"],
+      "timeout_sec": 120,
+      "parameters": {
+        "app": {
+          "type": "string",
+          "description": "应用名，如 gedit；留空则取焦点文本框"
+        }
+      }
+    },
+    {
+      "name": "screen_press",
+      "description": "按控件名称点击虚拟屏上的按钮/菜单项（例：name=\"保存(S)\"）。比按坐标点更可靠，不需要先算位置——它自己在同一次会话里定位并激活。名字可以只写一部分。",
+      "command": ["python3", "dw.py", "press"],
+      "timeout_sec": 180,
+      "parameters": {
+        "name": {
+          "type": "string",
+          "description": "控件名称（可部分匹配），如 保存(S)、打开(O)、取消(C)"
+        }
+      }
+    },
+    {
+      "name": "screen_fill",
+      "description": "按控件名称往输入框里填内容（点中它 → 全选 → 粘贴）。对中文安全。name 留空则用窗口里的第一个输入框。",
+      "command": ["python3", "dw.py", "fill"],
+      "timeout_sec": 200,
+      "parameters": {
+        "name": {
+          "type": "string",
+          "description": "输入框旁的标签名，如 名称(N)；留空用第一个输入框"
+        },
+        "value": {
+          "type": "string",
+          "description": "要填进去的内容（支持中文）"
+        }
+      }
+    },
+    {
+      "name": "screen_type",
+      "description": "向虚拟屏当前焦点处输入文字。纯 ASCII 走按键；含中文会自动走剪贴板粘贴（合成器按键打不了中文）。",
+      "command": ["python3", "dw.py", "type"],
+      "timeout_sec": 200,
+      "parameters": {
+        "text": {
+          "type": "string",
+          "description": "要输入的文字（支持中文）"
+        },
+        "target": {
+          "type": "string",
+          "description": "可选，窗口 id 或 wm_class；留空取焦点窗口"
+        }
+      }
+    },
+    {
+      "name": "screen_click",
+      "description": "在虚拟屏坐标 (x,y) 点击。范围 0..1279 × 0..719。优先用 screen_press 按名字点；只有在控件树读不到（如画布、游戏）时才用坐标。",
+      "command": ["python3", "dw.py", "click"],
+      "timeout_sec": 120,
+      "parameters": {
+        "x": {"type": "string", "description": "横坐标，0..1279"},
+        "y": {"type": "string", "description": "纵坐标，0..719"}
+      }
+    },
+    {
+      "name": "screen_keys",
+      "description": "向虚拟屏发送按键组合，例如 ctrl+s、Return、alt+F4、ctrl+a。只作用于虚拟屏，用户键盘输入不受影响。",
+      "command": ["python3", "dw.py", "keys"],
+      "timeout_sec": 120,
+      "parameters": {
+        "keys": {
+          "type": "string",
+          "description": "按键组合，如 ctrl+s 或 Return"
+        }
+      }
+    }
+  ]
+}

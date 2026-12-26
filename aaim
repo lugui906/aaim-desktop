@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Aaim 启动器（Linux）
+cd "$(dirname "$0")"
+
+# 发行版脚本需要 JAVA_HOME；没设就按 PATH 里的 java 推出来。
+if [ -z "$JAVA_HOME" ] && command -v java >/dev/null 2>&1; then
+  JAVA_HOME=$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")
+  export JAVA_HOME
+fi
+
+run_server() {
+  if [ -x build/install/aaim/bin/aaim ]; then
+    exec build/install/aaim/bin/aaim "$@"
+  fi
+  exec gradle -q run --args="${*:---no-browser}"
+}
+
+aaim_version() {
+  if [ -f npm/package.json ]; then
+    sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' npm/package.json | head -n1
+  fi
+}
+
+aaim_help() {
+  local ver
+  ver="$(aaim_version)"
+  [ -n "$ver" ] || ver="unknown"
+  cat <<EOF
+Aaim $ver — 桌面 AI 助手
+
+用法：
+  aaim [选项]
+
+选项：
+  无              启动本地服务并打开窗口（已有实例则激活）
+  --no-browser    只启动本地服务，不打开窗口
+  --tray          启动托盘常驻进程
+  --doctor        检查平台、屏幕、OCR 与 Python 依赖
+  --selftest      打印平台、工具数量和提示词 token 开销
+  --prompt        打印当前生效的系统提示词
+  -h, --help      显示本帮助并退出
+  -v, --version   显示版本并退出
+
+环境变量：
+  AAIM_PORT        本地服务端口（默认 8731）
+  AAIM_NO_WINDOW=1 等同 --no-browser
+EOF
+}
+
+case "${1:-}" in
+  -h|--help) aaim_help; exit 0 ;;
+  -v|--version)
+    ver="$(aaim_version)"
+    echo "${ver:-unknown}"
+    exit 0
+    ;;
+  --tray) exec python3 aaim-tray.py ;;
+  --no-browser|--doctor|--prompt|--selftest) run_server "$@" ;;
+esac
+if [ "${AAIM_NO_WINDOW:-}" = "1" ]; then
+  run_server --no-browser
+fi
+
+# 有 WebKitGTK 6 就用自带套壳；否则回退到系统浏览器
+if command -v python3 >/dev/null 2>&1 && \
+   python3 -c "import gi; gi.require_version('WebKit','6.0')" >/dev/null 2>&1; then
+  exec python3 aaim-shell.py "$@"
+fi
+
+run_server --no-browser

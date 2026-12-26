@@ -1,0 +1,165 @@
+/* Aaim 新手引导 */
+.onb-mask {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(18, 22, 30, 0.42);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+}
+
+.onb-mask.hidden { display: none; }
+
+.onb-card {
+    width: min(560px, 100%);
+    max-height: min(86vh, 760px);
+    overflow: auto;
+    background: var(--panel-solid, #fff);
+    color: var(--text, #2b3a4a);
+    border: 1px solid var(--panel-border, rgba(0, 0, 0, 0.08));
+    border-radius: 18px;
+    box-shadow: 0 24px 70px rgba(15, 28, 45, 0.28);
+    padding: 22px 26px 24px;
+    font-family: var(--font, system-ui, sans-serif);
+    animation: onb-in .22s ease-out;
+}
+
+@keyframes onb-in {
+    from { opacity: 0; transform: translateY(10px) scale(.99); }
+    to   { opacity: 1; transform: none; }
+}
+
+.onb-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+}
+
+.onb-dots { display: flex; gap: 6px; }
+.onb-dots span {
+    width: 26px; height: 4px; border-radius: 2px;
+    background: var(--border, rgba(43, 58, 74, 0.12));
+    transition: background .2s;
+}
+.onb-dots span.on { background: var(--blue, #1e88e5); }
+
+.onb-x {
+    border: none; background: transparent; cursor: pointer;
+    font-size: 22px; line-height: 1; color: var(--muted, #98a2b3);
+    padding: 2px 6px; border-radius: 8px;
+}
+.onb-x:hover { background: var(--border, rgba(0, 0, 0, 0.06)); color: var(--text, #2b3a4a); }
+
+.onb-logo {
+    width: 52px; height: 52px; border-radius: 14px;
+    background: linear-gradient(135deg, #1e88e5, #42a5f5);
+    color: #fff; font-weight: 700; font-size: 26px;
+    display: flex; align-items: center; justify-content: center;
+    margin: 6px 0 14px;
+    box-shadow: 0 8px 20px rgba(30, 136, 229, .35);
+}
+
+.onb-card h1 { font-size: 22px; margin: 0 0 6px; }
+.onb-card h2 { font-size: 19px; margin: 4px 0 6px; }
+
+.onb-sub {
+    color: var(--text-2, #607080);
+    font-size: 13.5px;
+    line-height: 1.65;
+    margin: 0 0 14px;
+}
+
+.onb-list { list-style: none; padding: 0; margin: 0 0 18px; }
+.onb-list li {
+    display: flex; flex-direction: column; gap: 3px;
+    padding: 11px 13px;
+    border: 1px solid var(--border, rgba(43, 58, 74, .12));
+    border-radius: 12px;
+    margin-bottom: 9px;
+    background: rgba(30, 136, 229, .04);
+}
+.onb-list b { font-size: 14px; }
+.onb-list span { font-size: 12.5px; color: var(--text-2, #607080); line-height: 1.6; }
+
+.onb-presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 14px; }
+.onb-presets button {
+    border: 1px solid var(--border, rgba(43, 58, 74, .16));
+    background: transparent; color: var(--text, #2b3a4a);
+    padding: 7px 13px; border-radius: 999px; cursor: pointer;
+    font-size: 13px; font-family: inherit;
+}
+.onb-presets button:hover { border-color: var(--blue, #1e88e5); color: var(--blue, #1e88e5); }
+.onb-presets button.on {
+    background: var(--blue, #1e88e5); border-color: var(--blue, #1e88e5); color: #fff;
+}
+
+.onb-field { display: block; margin-bottom: 12px; }
+.onb-field > span {
+    display: block; font-size: 12.5px; color: var(--text-2, #607080);
+    margin-bottom: 5px;
+}
+.onb-field input {
+    width: 100%; box-sizing: border-box;
+    padding: 10px 12px; border-radius: 10px;
+    border: 1px solid var(--border, rgba(43, 58, 74, .18));
+    background: rgba(255, 255, 255, .7);
+    color: var(--text, #2b3a4a);
+    font-size: 13.5px; font-family: inherit;
+    outline: none;
+}
+.onb-field input:focus { border-color: var(--blue, #1e88e5); box-shadow: 0 0 0 3px rgba(30, 136, 229, .14); }
+
+.onb-err { color: var(--err, #dc2626); font-size: 12.5px; min-height: 16px; margin: 2px 0 8px; }
+
+.onb-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 10px; }
+.onb-btn {
+    border: 1px solid var(--border, rgba(43, 58, 74, .18));
+    background: transparent; color: var(--text, #2b3a4a);
+    padding: 10px 18px; border-radius: 10px; cursor: pointer;
+    font-size: 13.5px; font-family: inherit;
+}
+.onb-btn:hover { border-color: var(--blue, #1e88e5); color: var(--blue, #1e88e5); }
+.onb-btn.primary {
+    background: var(--blue, #1e88e5); border-color: var(--blue, #1e88e5); color: #fff;
+    box-shadow: 0 6px 18px rgba(30, 136, 229, .3);
+}
+.onb-btn.primary:hover { background: var(--blue-dark, #1565c0); color: #fff; }
+.onb-btn:disabled { opacity: .55; cursor: default; }
+
+.onb-hint { font-size: 12px; color: var(--muted, #98a2b3); margin-top: 12px; text-align: center; }
+.onb-hint a { color: var(--blue, #1e88e5); text-decoration: none; }
+
+.onb-examples { display: flex; flex-direction: column; gap: 8px; margin-bottom: 6px; }
+.onb-examples button {
+    text-align: left; padding: 11px 13px; border-radius: 11px;
+    border: 1px dashed var(--border, rgba(43, 58, 74, .22));
+    background: transparent; color: var(--text, #2b3a4a);
+    font-size: 13px; font-family: inherit; cursor: pointer;
+}
+.onb-examples button:hover { border-color: var(--blue, #1e88e5); background: rgba(30, 136, 229, .05); }
+
+@media (max-width: 520px) {
+    .onb-card { padding: 18px 16px 20px; border-radius: 16px; }
+    .onb-card h1 { font-size: 20px; }
+}
+
+.onb-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 12px; }
+.onb-mode {
+    padding: 12px 13px; border: 1px solid var(--border, rgba(43, 58, 74, .14));
+    border-radius: 12px; background: rgba(30, 136, 229, .04);
+}
+.onb-mode b { display: block; font-size: 14px; margin-bottom: 5px; }
+.onb-mode p { margin: 0; font-size: 12.5px; line-height: 1.65; color: var(--text-2, #607080); }
+.onb-tip {
+    padding: 12px 14px; border: 1px solid rgba(30, 136, 229, .22);
+    border-radius: 12px; background: rgba(30, 136, 229, .07);
+    margin: 0 0 6px;
+}
+.onb-tip b { display: block; font-size: 13.5px; margin-bottom: 4px; color: var(--blue, #1e88e5); }
+.onb-tip p { margin: 0; font-size: 12.5px; line-height: 1.7; color: var(--text-2, #607080); }
+@media (max-width: 520px) { .onb-modes { grid-template-columns: 1fr; } }

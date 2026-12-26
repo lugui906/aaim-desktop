@@ -1,0 +1,13 @@
+{
+  "name": "Aaim",
+  "short_name": "Aaim",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#eef1f7",
+  "theme_color": "#eef1f7",
+  "icons": [
+    { "src": "aaim-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "aaim-256.png", "sizes": "256x256", "type": "image/png" },
+    { "src": "aaim-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

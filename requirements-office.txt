@@ -1,0 +1,6 @@
+# Aaim 随包 Python 的 Office 依赖（Windows MSI）
+python-docx>=1.1.0
+openpyxl>=3.1.2
+python-pptx>=0.6.23
+rapidocr>=1.4.0
+onnxruntime>=1.17.0

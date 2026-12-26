@@ -1,0 +1,161 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<!-- ============================================================
+     Aaim —— WiX (v3) MSI 定义
+     由 build-msi.ps1 调用（也可手动）：
+       candle.exe -arch x64 -dVersion=1.3.5 -dPlatform=x64 \
+                  -dPayloadDir=<payload> -out product.wixobj product.wxs
+       light.exe  -ext WixUIExtension -out aaim.msi product.wixobj harvest.wixobj
+     harvest.wixobj 由 heat.exe dir <payload> -cg AppFiles -dr INSTALLFOLDER
+                     -gg -sfrag -srd -sreg -var var.PayloadDir 生成
+     ============================================================ -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+
+  <Product Id="*"
+           Name="Aaim"
+           Language="$(var.Lang)"
+           Codepage="936"
+           Version="$(var.Version)"
+           Manufacturer="TSAI"
+           UpgradeCode="9C4E6B21-7A3D-4F58-9E10-2B6C8D4A7F31">
+
+    <Package Id="*"
+             Keywords="AI,Agent,Aaim,TSAI,desktop,automation,plugins"
+             Description="本地桌面 AI Agent：命令行、文件、网页、Office、屏幕控制与插件"
+             Comments="自带 Python 与 JRE；支持插件工具、行为钩子和界面扩展；用户数据保存在 %USERPROFILE%\.aaim"
+             Manufacturer="TSAI"
+             InstallerVersion="500"
+             Compressed="yes"
+             InstallScope="perUser"
+             Platform="$(var.Platform)" SummaryCodepage="936" />
+
+    <!-- AllowSameVersionUpgrades="yes"：每次打包 ProductCode 都会变（Id="*"），
+         版本号常常还是同一个（1.0.0）。不加这条，旧产品不会被移除，
+         会留下孤儿注册和几 GB 残留目录。 -->
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="已安装更新版本的 Aaim，请先卸载。" />
+    <MediaTemplate EmbedCab="yes" />
+
+    <!-- ARP（控制面板）图标 -->
+    <Icon Id="aaim.ico" SourceFile="$(var.PayloadDir)\aaim.ico" />
+    <Property Id="ARPPRODUCTICON" Value="aaim.ico" />
+    <Property Id="ARPCOMMENTS" Value="本地桌面 AI Agent —— TSAI（GPLv3）" />
+
+    <!-- 安装向导品牌图与许可协议（build-msi.ps1 传入绝对路径；缺失时自动跳过） -->
+<?ifdef UiBanner ?>
+    <WixVariable Id="WixUIBannerBmp" Value="$(var.UiBanner)" />
+<?endif ?>
+<?ifdef UiDialog ?>
+    <WixVariable Id="WixUIDialogBmp" Value="$(var.UiDialog)" />
+<?endif ?>
+<?ifdef LicenseRtf ?>
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.LicenseRtf)" />
+<?endif ?>
+
+    <!-- 安装目录可改：WixUI_InstallDir 会多出一个"更改…"按钮。
+         默认值仍来自下面的 Directory 树（当前用户\AppData\Local\Programs\Aaim），
+         用户不动它就还是原位，动了才落到他选的地方。 -->
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+    <Property Id="ApplicationFolderName" Value="Aaim" />
+    <Property Id="WixAppFolder" Value="WixPerUserFolder" />
+
+    <!-- 默认安装到 当前用户\AppData\Local\Programs\Aaim（免管理员） -->
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <!-- 标准目录必须显式声明，否则 light 报 LGHT0094 未解析引用 -->
+      <Directory Id="ProgramMenuFolder" />
+      <Directory Id="DesktopFolder" />
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="ProgramsFolder" Name="Programs">
+          <Directory Id="INSTALLFOLDER" Name="Aaim" />
+        </Directory>
+      </Directory>
+    </Directory>
+
+    <DirectoryRef Id="INSTALLFOLDER">
+      <!-- 开始菜单 + 桌面快捷方式：javaw 直接跑，无控制台窗口 -->
+      <Component Id="AppShortcuts" Guid="*">
+        <Shortcut Id="StartMenuShortcut"
+                  Directory="ProgramMenuFolder"
+                  Name="Aaim"
+                  Description="Aaim —— 本地桌面 AI Agent"
+                  Target="[INSTALLFOLDER]runtime\bin\javaw.exe"
+                  Arguments="-cp &quot;[INSTALLFOLDER]app\lib\*&quot; aaim.MainKt"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="aaim.ico" />
+        <Shortcut Id="DesktopShortcut"
+                  Directory="DesktopFolder"
+                  Name="Aaim"
+                  Description="Aaim —— 本地桌面 AI Agent"
+                  Target="[INSTALLFOLDER]runtime\bin\javaw.exe"
+                  Arguments="-cp &quot;[INSTALLFOLDER]app\lib\*&quot; aaim.MainKt"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="aaim.ico" />
+        <RemoveFolder Id="RemoveINSTALLFOLDER" Directory="INSTALLFOLDER" On="uninstall" />
+        <RegistryValue Root="HKCU" Key="Software\TSAI\Aaim"
+                       Name="shortcuts" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+
+      <!-- 把随包 Python / Java / app\bin 加入用户 PATH，并暴露 AAIM_HOME -->
+      <Component Id="PathEnv" Guid="*">
+        <Environment Id="AaimHome"
+                     Name="AAIM_HOME"
+                     Value="[INSTALLFOLDER]"
+                     Permanent="no"
+                     Part="all"
+                     Action="set"
+                     System="no" />
+        <Environment Id="AaimPythonPath"
+                     Name="PATH"
+                     Value="[INSTALLFOLDER]python"
+                     Permanent="no"
+                     Part="last"
+                     Action="set"
+                     System="no" />
+        <Environment Id="AaimPythonScriptsPath"
+                     Name="PATH"
+                     Value="[INSTALLFOLDER]python\Scripts"
+                     Permanent="no"
+                     Part="last"
+                     Action="set"
+                     System="no" />
+        <Environment Id="AaimRuntimePath"
+                     Name="PATH"
+                     Value="[INSTALLFOLDER]runtime\bin"
+                     Permanent="no"
+                     Part="last"
+                     Action="set"
+                     System="no" />
+        <Environment Id="AaimAppPath"
+                     Name="PATH"
+                     Value="[INSTALLFOLDER]app\bin"
+                     Permanent="no"
+                     Part="last"
+                     Action="set"
+                     System="no" />
+        <RegistryValue Root="HKCU" Key="Software\TSAI\Aaim"
+                       Name="path" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <Feature Id="MainFeature" Title="Aaim" Level="1"
+             Description="Aaim 主程序、Java 运行时与随包 Python">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentRef Id="AppShortcuts" />
+      <ComponentRef Id="PathEnv" />
+    </Feature>
+
+    <!-- 安装完成后自动启动（仅交互式安装；/qn 静默安装不弹窗） -->
+    <CustomAction Id="LaunchAaim"
+                  Directory="INSTALLFOLDER"
+                  ExeCommand="&quot;[INSTALLFOLDER]runtime\bin\javaw.exe&quot; -cp &quot;[INSTALLFOLDER]app\lib\*&quot; aaim.MainKt"
+                  Execute="immediate"
+                  Impersonate="yes"
+                  Return="asyncNoWait" />
+    <InstallExecuteSequence>
+      <Custom Action="LaunchAaim" After="InstallFinalize">NOT Installed AND NOT REMOVE AND UILevel=5</Custom>
+    </InstallExecuteSequence>
+
+    <!-- 安装向导界面（需 light.exe -ext WixUIExtension） -->
+    <UIRef Id="WixUI_InstallDir" />
+
+  </Product>
+</Wix>

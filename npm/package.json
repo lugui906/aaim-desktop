@@ -1,0 +1,39 @@
+{
+  "name": "aaim",
+  "version": "1.4.0",
+  "description": "Aaim 桌面 AI Agent 的 npm 安装器：Linux 免 sudo 解包，Windows 引导 MSI。",
+  "bin": {
+    "aaim": "bin/aaim.js"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "vendor/aaim_1.4.0_amd64.deb",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "postinstall": "node lib/postinstall.js"
+  },
+  "engines": {
+    "node": ">=16"
+  },
+  "os": [
+    "linux",
+    "win32"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "license": "GPL-3.0-or-later",
+  "keywords": [
+    "aaim",
+    "ai",
+    "agent",
+    "desktop",
+    "automation",
+    "linux",
+    "cli",
+    "installer"
+  ]
+}

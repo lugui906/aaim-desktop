@@ -1,0 +1,29 @@
+# 构建产物
+/build/
+/dist/
+/.gradle/
+/.kotlin/
+/.aaim-tmp/
+/.run/
+/__pycache__/
+/tools/aaimshell/pkg/
+/tools/aaimshell/*.png
+/tools/hdauto/shots/
+/vendor/wix3/
+
+# 备份与临时文件
+/backups/
+/prompt-backups/
+*.bak-*
+*.pyc
+*.log
+
+# 安装包产物
+npm/*.tgz
+npm/vendor/
+skills-market/*.zip
+
+# 本地二进制构建产物
+tools/aaimshell/Aaim.exe
+tools/aaimshell/*.dll
+tools/hdauto/hdauto.exe
