@@ -114,7 +114,7 @@ export LANG="${LANG:-zh_CN.UTF-8}"
 run_server() {
     local failures=0
     while true; do
-        "$JAVA_HOME/bin/java" -cp "$HERE/app/lib/*" aaim.MainKt "$@"
+        "$JAVA_HOME/bin/java" -Djdk.httpclient.keepalive.timeout=30 -cp "$HERE/app/lib/*" aaim.MainKt "$@"
         local rc=$?
         [ "$rc" -eq 0 ] && exit 0
         failures=$((failures + 1))

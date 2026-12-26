@@ -251,7 +251,7 @@ class Agent(@Volatile var cfg: Config) {
                 .baseUrl(cfg.baseUrl.trim().trimEnd('/'))
                 .apiKey(cfg.apiKey)
                 .modelName(cfg.model)
-                .timeout(Duration.ofMinutes(30))
+                .timeout(Duration.ofMinutes(2))
                 .temperature(0.2)
                 .maxTokens(2048)
                 .build()
@@ -272,7 +272,7 @@ class Agent(@Volatile var cfg: Config) {
             .baseUrl(cfg.baseUrl.trim().trimEnd('/'))
             .apiKey(cfg.apiKey)
             .modelName(cfg.model)
-                .timeout(Duration.ofMinutes(30))
+                .timeout(Duration.ofMinutes(5))
         val oReason = Providers.isOpenAiReasoning(cfg.model)
         if (oReason) b.maxCompletionTokens(cfg.maxTokens) else b.maxTokens(cfg.maxTokens)
         if (!oReason) b.temperature(0.2)
@@ -337,6 +337,10 @@ class Agent(@Volatile var cfg: Config) {
         val thinkEnded = java.util.concurrent.atomic.AtomicBoolean(false)
         val genCall = System.nanoTime()
         val genIds = HashMap<Int, String>()
+        // 长时间跑 sh 后，HTTP keep-alive 复用的旧连接可能已僵死（TCP 仍 ESTAB 但对端不读不回），
+        // 只靠 5 分钟总超时会一直挂在「思考中」。这里按「无流块空闲」看门狗提前掐断并触发自动重连。
+        val lastChunkMs = java.util.concurrent.atomic.AtomicLong(System.currentTimeMillis())
+        val stallSec = (cfg.root["stream_stall_sec"]?.jsonPrimitive?.longOrNull ?: 90L).coerceIn(20L, 600L)
 
         // 思考结束（开始出正文或响应完成）时补一条时长，前端把它加到最后一个思考块上。
         fun emitThinkEnd() {
@@ -356,6 +360,7 @@ class Agent(@Volatile var cfg: Config) {
             override fun onPartialResponse(partialResponse: String) {
                 if (turn.stopped.get()) return
                 if (partialResponse.isEmpty()) return
+                lastChunkMs.set(System.currentTimeMillis())
                 emitThinkEnd()
                 if (emit(partialResponse)) streamed.set(true) else turn.stopped.set(true)
             }
@@ -364,6 +369,7 @@ class Agent(@Volatile var cfg: Config) {
                 if (turn.stopped.get()) return
                 val text = runCatching { partialThinking.text() }.getOrNull().orEmpty()
                 if (text.isBlank()) return
+                lastChunkMs.set(System.currentTimeMillis())
                 val first = thinkStart.compareAndSet(0L, System.currentTimeMillis())
                 thinking.append(text)
                 // 立刻发出去，前端边生成边显示思考。
@@ -386,6 +392,7 @@ class Agent(@Volatile var cfg: Config) {
                 val index = partialToolCall.index()
                 val delta = runCatching { partialToolCall.partialArguments() }.getOrNull().orEmpty()
                 if (delta.isEmpty()) return
+                lastChunkMs.set(System.currentTimeMillis())
                 val toolName = runCatching { partialToolCall.name() }.getOrNull().orEmpty()
                 if (!shouldStreamToolGen(toolName)) return
                 val gid = genIds.getOrPut(index) { "gen_${genCall}_$index" }
@@ -401,16 +408,35 @@ class Agent(@Volatile var cfg: Config) {
             }
 
             override fun onCompleteResponse(completeResponse: ChatResponse) {
+                lastChunkMs.set(System.currentTimeMillis())
                 emitThinkEnd()
                 fut.complete(completeResponse)
             }
 
             override fun onError(error: Throwable) {
+                lastChunkMs.set(System.currentTimeMillis())
                 fut.completeExceptionally(error)
             }
         })
-        val resp = withContext(Dispatchers.IO) {
-            kotlinx.coroutines.runInterruptible { fut.get(300, java.util.concurrent.TimeUnit.SECONDS) }
+        val watch = Thread {
+            while (!fut.isDone) {
+                Thread.sleep(10_000L)
+                val idle = System.currentTimeMillis() - lastChunkMs.get()
+                if (idle > stallSec * 1000L) {
+                    AimLog.warn("model.stream.stall", "idle_ms" to idle, "stall_sec" to stallSec)
+                    fut.completeExceptionally(
+                        java.net.SocketTimeoutException("stream timeout: 模型 $stallSec 秒无响应，断开僵死连接后自动重试")
+                    )
+                    return@Thread
+                }
+            }
+        }.apply { isDaemon = true; start() }
+        val resp = try {
+            withContext(Dispatchers.IO) {
+                kotlinx.coroutines.runInterruptible { fut.get(300, java.util.concurrent.TimeUnit.SECONDS) }
+            }
+        } finally {
+            watch.interrupt()
         }
         return StreamOutcome(resp, streamed.get(), thinking.toString(), thinkingLive.get(), genIds.toMap())
     }
@@ -420,7 +446,7 @@ class Agent(@Volatile var cfg: Config) {
             .baseUrl(cfg.baseUrl.trim().trimEnd('/'))
             .apiKey(cfg.apiKey)
             .modelName(cfg.model)
-                .timeout(Duration.ofMinutes(30))
+                .timeout(Duration.ofMinutes(5))
         val oReason = Providers.isOpenAiReasoning(cfg.model)
         if (oReason) b.maxCompletionTokens(cfg.maxTokens) else b.maxTokens(cfg.maxTokens)
         if (!oReason) b.temperature(0.2)
