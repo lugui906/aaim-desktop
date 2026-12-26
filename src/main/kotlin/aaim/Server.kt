@@ -114,6 +114,8 @@ fun Application.module(agent: Agent, store: Store) {
                 put("costlab_idle", agent.cfg.root["costlab_idle"]?.jsonPrimitive?.intOrNull ?: 30)
                 put("costlab_sub_budget", agent.cfg.root["costlab_sub_budget"]?.jsonPrimitive?.intOrNull ?: 2_400_000)
                 put("price_decimals", agent.cfg.priceDecimals)
+                put("cost_currency", agent.cfg.costCurrency)
+                put("usd_cny_rate", agent.cfg.usdCnyRate)
                 put("compact_old_reads", agent.cfg.compactOldReads)
                 put("compact_old_reads_chars", agent.cfg.compactOldReadsChars)
                 put("thin_old_tools", agent.cfg.thinOldTools)
@@ -895,7 +897,7 @@ fun Application.module(agent: Agent, store: Store) {
 
         // ---- 配置（GUI 的设置面板要能写） ----
         post("/api/config") {
-            val o = runCatching {
+            var o = runCatching {
                 Json.parseToJsonElement(call.receiveText()) as JsonObject
             }.getOrNull() ?: JsonObject(emptyMap())
             val allowed = setOf(
@@ -911,10 +913,13 @@ fun Application.module(agent: Agent, store: Store) {
                 "enabled_models", "stream", "voice_realtime", "linux_virtual_desktop", "web_api_style", "web_api_base",
                 "web_api_key", "think_level", "better_chat_enabled", "chat_mode", "tts_engine",
                 "req_log", "tool_out_chars", "strip_hist_thinking", "price_decimals",
+                "cost_currency", "usd_cny_rate",
                 "compact_old_reads", "compact_old_reads_chars",
                 "thin_old_tools", "thin_full_turns", "thin_compact_turns",
             )
             val update = LinkedHashMap<String, JsonElement>()
+            o["cost_currency"]?.jsonPrimitive?.contentOrNull?.trim()?.uppercase()?.takeIf { it in setOf("CNY", "USD") }
+                ?.let { o = JsonObject(o.toMutableMap() + mapOf("cost_currency" to JsonPrimitive(it))) }
             o.forEach { (k, v) ->
                 if (k !in allowed) return@forEach
                 val key = when (k) {

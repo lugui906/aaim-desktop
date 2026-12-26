@@ -844,9 +844,14 @@ class Agent(@Volatile var cfg: Config) {
                             else if (cachedN > 0L) put("cache_source", "estimate")
                         }
                         if (elapsed > 0) put("ms", elapsed)
+                        put("currency", cfg.costCurrency)
+                        put("usd_rate", cfg.usdCnyRate)
                         if (cny != null) {
+                            val sessionCny = CostLab.cny(turn.sid)
                             put("turn_cny", "%.6f".format(java.util.Locale.US, turnCny))
-                            put("session_cny", "%.6f".format(java.util.Locale.US, CostLab.cny(turn.sid)))
+                            put("session_cny", "%.6f".format(java.util.Locale.US, sessionCny))
+                            put("turn_usd", "%.6f".format(java.util.Locale.US, turnCny / cfg.usdCnyRate))
+                            put("session_usd", "%.6f".format(java.util.Locale.US, sessionCny / cfg.usdCnyRate))
                         }
                     })
                 }) + "\n")

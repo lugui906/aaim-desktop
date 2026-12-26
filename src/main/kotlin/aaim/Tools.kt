@@ -1337,8 +1337,16 @@ class Tools(@Volatile var cfg: Config, private val platform: Platform) {
             }
             val cnyVal = s["cost_cny"]?.jsonPrimitive?.contentOrNull?.toDoubleOrNull()
                 ?: s["cost_cny"]?.jsonPrimitive?.doubleOrNull ?: 0.0
-            val cnyText = "%.${cfg.priceDecimals}f".format(Locale.US, cnyVal)
-            appendLine("本会话人民币：约 ¥$cnyText（DeepSeek 按官方峰谷价估算，实际以账单为准）")
+            val dec = cfg.priceDecimals
+            val rate = cfg.usdCnyRate
+            val cnyText = "%.${dec}f".format(Locale.US, cnyVal)
+            val usdText = "%.${dec}f".format(Locale.US, cnyVal / rate)
+            val line = if (cfg.costCurrency == "USD") {
+                "本会话费用：约 $$usdText（≈¥$cnyText，汇率 1 USD=$rate CNY）"
+            } else {
+                "本会话费用：约 ¥$cnyText（≈$$usdText，汇率 1 USD=$rate CNY）"
+            }
+            appendLine("$line（DeepSeek 按官方峰谷价估算，实际以账单为准）")
             append("估算节省：${s["saved_pct"]}%")
         }
     }

@@ -177,6 +177,9 @@ object CostLab {
                 put("price_output", Pricing.fmtRate(rate.output))
                 put("price_cached", Pricing.fmtRate(rate.cached))
                 put("price_source", Pricing.source(model))
+                put("price_input_usd", Pricing.fmtRate(rate.input / 7.2))
+                put("price_cached_usd", Pricing.fmtRate(rate.cached / 7.2))
+                put("price_output_usd", Pricing.fmtRate(rate.output / 7.2))
             }
             put("ok", true)
             put("calls", s.calls)
@@ -190,6 +193,7 @@ object CostLab {
             put("cost_units", "%.1f".format(s.cost))
             put("naive_units", "%.1f".format(s.naiveCost))
             put("cost_cny", "%.6f".format(s.costCny))
+            put("cost_usd", "%.6f".format(s.costCny / 7.2))
             put("peak", peak)
             put("price_window", if (peak) "高峰" else "空闲")
             put("saved_pct", "%.1f".format(savings.coerceIn(0.0, 99.9)))

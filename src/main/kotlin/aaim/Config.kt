@@ -19,6 +19,15 @@ class Config(val path: String, @Volatile var root: JsonObject) {
     val thinOldTools: Boolean get() = root["thin_old_tools"]?.jsonPrimitive?.booleanOrNull ?: true
     val thinFullTurns: Int get() = (root["thin_full_turns"]?.jsonPrimitive?.intOrNull ?: 2).coerceIn(0, 20)
     val thinCompactTurns: Int get() = (root["thin_compact_turns"]?.jsonPrimitive?.intOrNull ?: 5).coerceIn(0, 40)
+    /** 成本显示币种：CNY（默认，官方人民币牌价）或 USD（按 usd_cny_rate 换算显示）。 */
+    val costCurrency: String get() =
+        if (root["cost_currency"]?.jsonPrimitive?.contentOrNull?.trim()?.uppercase() == "USD") "USD" else "CNY"
+    /** 美元显示汇率：1 USD = N CNY（默认 7.2，可配 1–20）。 */
+    val usdCnyRate: Double get() {
+        val v = root["usd_cny_rate"]?.jsonPrimitive?.doubleOrNull
+            ?: root["usd_cny_rate"]?.jsonPrimitive?.contentOrNull?.toDoubleOrNull() ?: 7.2
+        return if (v in 1.0..20.0) v else 7.2
+    }
 
     /**
      * 用户手填的最大上下文窗口（token）。0 / 缺失 = 让程序按模型名自动判断。
@@ -142,6 +151,8 @@ class Config(val path: String, @Volatile var root: JsonObject) {
                 "thin_old_tools" to JsonPrimitive(true),
                 "thin_full_turns" to JsonPrimitive(2),
                 "thin_compact_turns" to JsonPrimitive(5),
+                "cost_currency" to JsonPrimitive("CNY"),
+                "usd_cny_rate" to JsonPrimitive(7.2),
             )
             val update = LinkedHashMap<String, JsonElement>()
             val schema = cfg.root["config_version"]?.jsonPrimitive?.intOrNull ?: 1
