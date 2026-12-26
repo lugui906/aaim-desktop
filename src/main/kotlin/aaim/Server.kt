@@ -705,7 +705,7 @@ fun Application.module(agent: Agent, store: Store) {
         }
         get("/api/costlab") {
             val sid = call.request.queryParameters["sid"]
-            call.respond(CostLab.summary(sid, agent.cfg.model))
+            call.respond(CostLab.summary(sid, agent.cfg.model, agent.cfg.usdCnyRate))
         }
         post("/api/costlab/reset") {
             val o = runCatching {

@@ -434,6 +434,10 @@
                     <label class="lbl-spaced lbl" for="priceDecimals">价格小数位数（0–8）</label>
                     <input id="priceDecimals" class="settings-input" style="width:120px;" type="number" min="0" max="8" step="1" placeholder="默认 4">
                     <div class="settings-hint settings-hint-sm muted">只影响界面和成本统计里价格（¥ / $）的小数位数。</div>
+                    <label class="setting-switch"><span>美元显示（USD）</span><input type="checkbox" id="costCurrencyUsd"><span class="switch-track"></span></label>
+                    <label class="lbl-spaced lbl" for="usdRate">汇率（1 USD = ? CNY）</label>
+                    <input id="usdRate" class="settings-input" style="width:120px;" type="number" min="1" max="20" step="0.01" placeholder="默认 7.2">
+                    <div class="settings-hint settings-hint-sm muted">按汇率换算显示；计费仍以厂商官方人民币牌价估算。</div>
                     <div class="settings-hint settings-hint-sm muted">
                         DeepSeek 官方价（元 / 百万 token）：deepseek-flash 空闲 输入 1 / 缓存命中 0.02 / 输出 4，高峰 2 / 0.04 / 8；
                         deepseek-v4-pro 空闲 4.5 / 0.15 / 13.5，高峰 9 / 0.30 / 27。高峰为北京时间工作日 09:00–12:00、14:00–18:00（节假日空闲）。命中量取厂商返回的真实 token。

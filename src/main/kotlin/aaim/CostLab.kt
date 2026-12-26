@@ -162,7 +162,8 @@ object CostLab {
     fun estimateChat(msgs: List<Any>): Long =
         msgs.sumOf { (it.toString().length / 4).toLong() }
 
-    fun summary(sid: String? = null, model: String = ""): JsonObject {
+    fun summary(sid: String? = null, model: String = "", usdRate: Double = 7.2): JsonObject {
+        val fx = usdRate.coerceIn(1.0, 20.0)
         val s = if (sid.isNullOrBlank()) global else bySid[sid] ?: S()
         val savings = if (s.naiveCost > 0) ((1.0 - s.cost / s.naiveCost) * 100.0) else 0.0
         val peak = Pricing.isPeakNow()
@@ -177,9 +178,9 @@ object CostLab {
                 put("price_output", Pricing.fmtRate(rate.output))
                 put("price_cached", Pricing.fmtRate(rate.cached))
                 put("price_source", Pricing.source(model))
-                put("price_input_usd", Pricing.fmtRate(rate.input / 7.2))
-                put("price_cached_usd", Pricing.fmtRate(rate.cached / 7.2))
-                put("price_output_usd", Pricing.fmtRate(rate.output / 7.2))
+                put("price_input_usd", Pricing.fmtRate(rate.input / fx))
+                put("price_cached_usd", Pricing.fmtRate(rate.cached / fx))
+                put("price_output_usd", Pricing.fmtRate(rate.output / fx))
             }
             put("ok", true)
             put("calls", s.calls)
@@ -193,7 +194,8 @@ object CostLab {
             put("cost_units", "%.1f".format(s.cost))
             put("naive_units", "%.1f".format(s.naiveCost))
             put("cost_cny", "%.6f".format(s.costCny))
-            put("cost_usd", "%.6f".format(s.costCny / 7.2))
+            put("usd_rate", fx)
+            put("cost_usd", "%.6f".format(s.costCny / fx))
             put("peak", peak)
             put("price_window", if (peak) "高峰" else "空闲")
             put("saved_pct", "%.1f".format(savings.coerceIn(0.0, 99.9)))

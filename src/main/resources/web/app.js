@@ -1166,6 +1166,23 @@ function fmtCny(n) {
     if (!isFinite(n) || n <= 0) return "0";
     return n.toFixed(priceDecimals());
 }
+function costCurrency() {
+    return String((config && config.cost_currency) || "CNY").toUpperCase() === "USD" ? "USD" : "CNY";
+}
+function usdRate() {
+    const r = Number(config && config.usd_cny_rate);
+    return Number.isFinite(r) && r >= 1 && r <= 20 ? r : 7.2;
+}
+function fmtCost(cny) {
+    const n = Number(cny);
+    const dec = priceDecimals();
+    if (!isFinite(n) || n <= 0) return (costCurrency() === "USD" ? "$" : "¥") + (0).toFixed(dec);
+    return costCurrency() === "USD" ? "$" + (n / usdRate()).toFixed(dec) : "¥" + n.toFixed(dec);
+}
+function costBoth(cny) {
+    const n = Number(cny) || 0, dec = priceDecimals();
+    return "≈¥" + n.toFixed(dec) + " / ≈$" + (n / usdRate()).toFixed(dec);
+}
 
 function usageHtml(s) {
     const chip = (icon, main, sub, tip) =>
@@ -1201,12 +1218,12 @@ function usageHtml(s) {
         chips.push(chip("layers", hr || fmtTok(s.cache_r), "缓存", tip));
     }
     if (s.session_cny != null || s.turn_cny != null || s.cost) {
-        const val = s.session_cny != null ? "≈¥" + fmtCny(s.session_cny)
-            : s.turn_cny != null ? "≈¥" + fmtCny(s.turn_cny)
-            : "$" + Number(s.cost).toFixed(priceDecimals());
-        const tip = "本次对话估算 ≈¥" + fmtCny(s.session_cny != null ? s.session_cny : (s.turn_cny != null ? s.turn_cny : 0)) +
-            (s.turn_cny != null ? "；本轮 ≈¥" + fmtCny(s.turn_cny) : "") +
-            "；按 DeepSeek 官方价与真实缓存命中计算";
+        const cny = s.session_cny != null ? Number(s.session_cny)
+            : s.turn_cny != null ? Number(s.turn_cny) : Number(s.cost);
+        const val = "≈" + fmtCost(cny);
+        const tip = "本次对话估算 " + costBoth(cny) +
+            (s.turn_cny != null ? "；本轮 " + costBoth(s.turn_cny) : "") +
+            "；汇率 1 USD = " + usdRate() + " CNY；按 DeepSeek 官方价与真实缓存命中计算";
         chips.push(chip("chart", val, "", tip));
     }
     return '<div class="usage-line">' + chips.join("") + '</div>';
@@ -3640,6 +3657,7 @@ function persistConfig() {
         "costlab_budget", "costlab_idle", "costlab_sub_budget", "costlab_reconstruct_tokens",
         "costlab_compress_tokens", "costlab_compress_target_tokens",
         "linux_virtual_desktop", "better_chat_enabled", "chat_mode", "tts_engine", "balance_stop", "max_tokens", "price_decimals",
+        "cost_currency", "usd_cny_rate",
     ];
     const body = {};
     keys.forEach(k => { if (config[k] !== undefined) body[k] = config[k]; });
@@ -3856,6 +3874,26 @@ function collectBalanceStop() {
 function labFlagOn(key, dflt) {
     return config[key] === undefined ? dflt : !!config[key];
 }
+const costUsdEl = document.getElementById("costCurrencyUsd");
+if (costUsdEl) costUsdEl.addEventListener("change", () => {
+    config.cost_currency = costUsdEl.checked ? "USD" : "CNY";
+    persistConfig();
+    try { refreshLabStats(); } catch (e) { }
+    try { renderMsgList(); } catch (e) { }
+    toast(costUsdEl.checked ? "已切换美元显示（USD）" : "已切换人民币显示（CNY）");
+});
+const usdRateEl = document.getElementById("usdRate");
+if (usdRateEl) usdRateEl.addEventListener("change", () => {
+    let r = parseFloat(usdRateEl.value);
+    if (!Number.isFinite(r)) r = 7.2;
+    r = Math.max(1, Math.min(20, r));
+    usdRateEl.value = String(r);
+    config.usd_cny_rate = r;
+    persistConfig();
+    try { refreshLabStats(); } catch (e) { }
+    try { renderMsgList(); } catch (e) { }
+    toast("汇率：1 USD = " + r + " CNY");
+});
 const priceDecimalsEl = document.getElementById("priceDecimals");
 if (priceDecimalsEl) priceDecimalsEl.addEventListener("change", () => {
     let d = parseInt(priceDecimalsEl.value, 10);
@@ -3909,6 +3947,10 @@ function applyLab() {
     if (mt) mt.value = String(Math.max(1, Math.round((Number(config.max_tokens) || 32768) / 1000)));
     const pd = document.getElementById("priceDecimals");
     if (pd) pd.value = String(priceDecimals());
+    const cu = document.getElementById("costCurrencyUsd");
+    if (cu) cu.checked = costCurrency() === "USD";
+    const ur = document.getElementById("usdRate");
+    if (ur) ur.value = String(usdRate());
 }
 function setLabFlag(key, on) {
     config[key] = !!on;
@@ -3950,11 +3992,17 @@ async function refreshLabStats() {
             (d.price_input != null
                 ? `官方单价     ${d.price_currency || "CNY"} / 1M：输入 ${d.price_input} · 缓存命中 ${d.price_cached} · 输出 ${d.price_output}（${d.price_source || ""}）\n`
                 : "") +
+            (d.price_input_usd != null
+                ? `折合美元     / 1M：输入 $${d.price_input_usd} · 缓存命中 $${d.price_cached_usd} · 输出 $${d.price_output_usd}\n`
+                : "") +
             (d.input > 0
                 ? `缓存命中     ${Number(d.input_cached || 0).toLocaleString()} / ${Number(d.input).toLocaleString()} token（${d.hit_rate || "0.0"}%）\n`
                 : "") +
             `成本单位     实际 ${d.cost_units} / 未优化 ${d.naive_units}\n` +
-            `人民币       本次 ≈¥${Number(d.cost_cny || 0).toFixed(priceDecimals())}\n` +
+            `显示货币     ${costCurrency()}（1 USD = ${Number(d.usd_rate || usdRate())} CNY）\n` +
+            (costCurrency() === "USD"
+                ? `美元估算     本次 ≈$${(Number(d.cost_cny || 0) / Number(d.usd_rate || usdRate())).toFixed(priceDecimals())}（≈¥${Number(d.cost_cny || 0).toFixed(priceDecimals())}）\n`
+                : `人民币       本次 ≈¥${Number(d.cost_cny || 0).toFixed(priceDecimals())}（≈$${(Number(d.cost_cny || 0) / Number(d.usd_rate || usdRate())).toFixed(priceDecimals())}）\n`) +
             `估算节省     ${d.saved_pct}%`;
     } catch (e) {
         box.textContent = "读取失败：" + ((e && e.message) || e);
@@ -3981,6 +4029,13 @@ function collectLab() {
         d = Math.max(0, Math.min(8, d));
         pdEl.value = String(d);
         config.price_decimals = d;
+    }
+    const cu = document.getElementById("costCurrencyUsd");
+    if (cu) config.cost_currency = cu.checked ? "USD" : "CNY";
+    const ur = document.getElementById("usdRate");
+    if (ur && String(ur.value || "").trim() !== "") {
+        let r = parseFloat(ur.value);
+        if (Number.isFinite(r)) { r = Math.max(1, Math.min(20, r)); ur.value = String(r); config.usd_cny_rate = r; }
     }
     const compressOff = String((document.getElementById("labCompressTokens") || {}).value || "")
         .trim().toLowerCase();
