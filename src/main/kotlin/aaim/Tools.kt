@@ -541,7 +541,7 @@ class Tools(@Volatile var cfg: Config, private val platform: Platform) {
             }
         }.getOrElse { return "ERROR: commands 解析失败：${it.message}" }
         if (items.isEmpty() || items.size > 16) return "ERROR: commands 数量必须 1–16"
-        if (items.any { it.first.isBlank() }) return "ERROR: 每条命令都要有非空 cmd"
+        if (items.any { it.cmd.isBlank() }) return "ERROR: 每条命令都要有非空 cmd"
 
         val pool = java.util.concurrent.Executors.newFixedThreadPool(
             minOf(maxParallel.coerceIn(1, 8), items.size)
@@ -552,17 +552,17 @@ class Tools(@Volatile var cfg: Config, private val platform: Platform) {
                     // ThreadLocal 的回合/sid 不会跨线程继承，每条线程都要重新绑定，
                     // 否则停止按钮杀不到这些子进程、截图也会串到别的窗口。
                     val out = asTurn(turnId, sid) {
-                        runShell(item.first, item.third, item.fourth, item.second, false)
+                        runShell(item.cmd, item.timeout, item.fullOutput, item.workdir, false)
                     }
                     idx to out
                 }
             }
             val results = futures.map { it.get() }.sortedBy { it.first }
             val sb = StringBuilder("并行执行 ${items.size} 条命令：\n")
-            val unlimited = items.any { it.fourth }
+            val unlimited = items.any { it.fullOutput }
             var budget = PARALLEL_TOTAL_CHARS
             results.forEach { (idx, out) ->
-                val cmdLine = items[idx].first.replace('\n', ' ').take(120)
+                val cmdLine = items[idx].cmd.replace('\n', ' ').take(120)
                 if (!unlimited) {
                     if (budget <= 0) return@forEach
                     val room = minOf(budget, PARALLEL_ITEM_CHARS)

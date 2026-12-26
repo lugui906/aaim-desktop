@@ -4633,18 +4633,45 @@ async function loadAutoTab() {
 }
 
 let hbScratchRev = 0;
-function fillHeartbeat(hb) {
+let hbDirty = false;
+document.addEventListener("input", e => {
+    if (e.target && e.target.id && e.target.id.startsWith("hb") && e.target.id !== "hbEnabled") hbDirty = true;
+});
+document.addEventListener("change", e => {
+    if (e.target && e.target.id && e.target.id.startsWith("hb") && e.target.id !== "hbEnabled") hbDirty = true;
+});
+// 开关即生效：勾选「启用心跳巡检」立即落盘，避免自动刷新把未保存的勾选还原成关闭。
+document.addEventListener("change", async e => {
+    if (!e.target || e.target.id !== "hbEnabled") return;
+    const on = !!e.target.checked;
+    try {
+        const d = await api("/api/heartbeat", { method: "POST", body: JSON.stringify({ enabled: on }) });
+        if (d.ok === false) {
+            e.target.checked = !on;
+            toast(d.error || "心跳开关保存失败");
+        } else {
+            toast(on ? "心跳已启用" : "心跳已关闭");
+            const st = document.getElementById("hbStatus"), s = d.status || {};
+            if (st) st.textContent = (s.lastRunAt ? ("上次运行：" + s.lastRunAt) : "尚未运行") +
+                (s.outside_active_hours ? " · 当前不在活跃时段" : "");
+        }
+    } catch (err) { e.target.checked = !on; toast("心跳开关失败：" + err.message); }
+});
+function fillHeartbeat(hb, force = false) {
     hb = hb || {};
-    const en = document.getElementById("hbEnabled"); if (en) en.checked = !!hb.enabled;
-    const iv = document.getElementById("hbInterval"); if (iv) iv.value = Number(hb.interval_sec) || 1800;
-    const pr = document.getElementById("hbPrompt"); if (pr) pr.value = hb.prompt || "";
-    const dl = document.getElementById("hbDeliver"); if (dl) dl.value = (hb.deliver || []).join(",");
-    const sc = document.getElementById("hbScratch"); if (sc) sc.value = hb.scratch == null ? "" : String(hb.scratch);
-    hbScratchRev = Number(hb.scratch_revision) || 0;
-    const revEl = document.getElementById("hbScratchRev"); if (revEl) revEl.textContent = "rev " + hbScratchRev;
-    const skip = document.getElementById("hbSkipEmpty"); if (skip) skip.checked = !!hb.skip_if_scratch_empty;
-    const idle = document.getElementById("hbIdleOnly"); if (idle) idle.checked = !!hb.idle_only;
-    const setv = (id, v) => { const el = document.getElementById(id); if (el) el.value = v == null ? "" : v; };
+    const edit = force || !hbDirty; // 用户正在填表时，后台刷新不覆盖未保存的输入
+    const en = document.getElementById("hbEnabled"); if (en && edit) en.checked = !!hb.enabled;
+    const iv = document.getElementById("hbInterval"); if (iv && edit) iv.value = Number(hb.interval_sec) || 1800;
+    const pr = document.getElementById("hbPrompt"); if (pr && edit) pr.value = hb.prompt || "";
+    const dl = document.getElementById("hbDeliver"); if (dl && edit) dl.value = (hb.deliver || []).join(",");
+    const sc = document.getElementById("hbScratch"); if (sc && edit) sc.value = hb.scratch == null ? "" : String(hb.scratch);
+    if (edit) {
+        hbScratchRev = Number(hb.scratch_revision) || 0;
+        const revEl = document.getElementById("hbScratchRev"); if (revEl) revEl.textContent = "rev " + hbScratchRev;
+    }
+    const skip = document.getElementById("hbSkipEmpty"); if (skip && edit) skip.checked = !!hb.skip_if_scratch_empty;
+    const idle = document.getElementById("hbIdleOnly"); if (idle && edit) idle.checked = !!hb.idle_only;
+    const setv = (id, v) => { const el = document.getElementById(id); if (el && edit) el.value = v == null ? "" : v; };
     const ah = hb.active_hours || null;
     setv("hbActiveStart", ah ? ah.start : ""); setv("hbActiveEnd", ah ? ah.end : ""); setv("hbActiveTz", ah ? (ah.timezone || "") : "");
     const pc = hb.pacing || null;
@@ -4745,9 +4772,9 @@ document.addEventListener("click", async (e) => {
                     clear_pacing: !pMin && !pMax,
                 }),
             });
-            if (d.status) fillHeartbeat(d.status);
+            if (d.status) fillHeartbeat(d.status, true);
             if (d.ok === false) toast(d.error || "保存失败");
-            else toast("心跳设置已保存");
+            else { hbDirty = false; toast("心跳设置已保存"); }
         } catch (err) { toast("保存失败：" + err.message); }
     } else if (t.id === "hbRun") {
         try {

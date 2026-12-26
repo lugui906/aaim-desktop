@@ -1131,8 +1131,9 @@ fun Application.module(agent: Agent, store: Store) {
         post("/api/schedule/{id}/toggle") {
             val id = call.parameters["id"]?.toLongOrNull() ?: 0L
             store.updateSchedule(id) { cur ->
-                val done = cur["status"]?.jsonPrimitive?.contentOrNull == "done"
-                JsonObject(cur.toMutableMap() + mapOf("status" to JsonPrimitive(if (done) "on" else "done")))
+                // 心跳默认任务是 "disabled"，不能只看 "done"：任何非活跃状态都应一键启用。
+                val active = Automation.isActiveJob(cur)
+                JsonObject(cur.toMutableMap() + mapOf("status" to JsonPrimitive(if (active) "disabled" else "on")))
             }
             call.respond(buildJsonObject { put("ok", true) })
         }

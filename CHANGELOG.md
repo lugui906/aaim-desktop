@@ -1,5 +1,17 @@
 # Aaim 更新日志
 
+## 1.4.67
+
+- **心跳「开了被自动关」修复**：
+  - 前端心跳开关改为勾选即生效（立即 POST `/api/heartbeat`），并给心跳表单加未保存脏标记：后台刷新 `fillHeartbeat` 不再把正在编辑/刚勾选未保存的值还原成关闭。
+  - `/api/schedule/{id}/toggle` 改为按 `Automation.isActiveJob` 判断：心跳默认任务 `status=disabled` 时也能一键启用（原来只把 `done` 当关闭，会把 `disabled` 误写成 `done` 仍保持关闭）。
+## 1.4.66
+
+- **放宽 sh 输出控制 + 参数临时无限输出**：
+  - `sh` 默认预览放宽到 6000 行 / 256 KiB；`tool_out_chars` 默认 800 → 4000（上限 100000）；`parallelSh` 预算 600/4000 → 2000/12000。
+  - `sh` / `shell` / `parallelSh` 传 `full_output=true`（parallelSh 也支持单条命令对象里的 `full_output=true`）时，本次调用临时取消全部行数/字节/字符上限，完整 stdout/stderr 直接回传给模型；界面仍保留有限预览 + 完整输出文件路径，保护 WebView 稳定。
+  - 串行与并行工具分支都生效；兼容 `unlimited_output` / `unlimited` 别名。
+- `compact_old_reads` 默认值修正为 false（与 1.4.62 约定一致）。
 ## 1.4.65
 
 - **read/write 历史内容渐进精简 + 前缀缓存命中**：新增 `HistoryThinner`（默认开，`thin_full_turns=2`、`thin_compact_turns=5`）。
