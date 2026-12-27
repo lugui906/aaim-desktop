@@ -36,6 +36,7 @@ object CoreTests {
             testPricing()
             testToolOutput()
             testConfig()
+            testSilenceTokens()
         } finally {
             System.setProperty("user.home", oldHome)
             tmp.deleteRecursively()
@@ -88,6 +89,13 @@ object CoreTests {
         check(File(path).readText() == big, "落盘文件应保留完整输出")
         val ui = ContextCompress.displayToolOutput(big, "sh", 1800)
         check(ui.length <= 2100 && ui.contains("完整 12000 字符"), "界面预览应截断并指向完整文件")
+    }
+
+    private fun testSilenceTokens() {
+        val a = Automation.stripSilenceTokens("AAIM-TASK-DOWN")
+        check(a.first && a.second.isEmpty(), "变形状态标记应触发静默，不投递给用户")
+        val b = Automation.stripSilenceTokens("发现 2 个中断任务：磁盘清理\nAIM_TASK_DONE")
+        check(!b.first && b.second == "发现 2 个中断任务：磁盘清理", "标记行应从可见内容中清除")
     }
 
     private fun testConfig() {

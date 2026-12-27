@@ -1,5 +1,9 @@
 # Aaim 更新日志
 
+## 1.4.71
+
+- **心跳不再发送 AAIM-TASK-DOWN 等状态标记**：自动化/心跳回合不再注入 `AIM_TASK_DONE` 任务协议（避免与 `HEARTBEAT_OK` / `NO_REPLY` 静默规则冲突）；投递前清理 `AIM_TASK_DONE` / `AIM_TASK_PENDING` / `AAIM-TASK-DOWN` 等标记行，清理后为空即静默。线上心跳提示词与 scratch 同步改写。
+- **前端读取会话报错修复**：`app.js` 增加 `window.t` 兜底定义并升级 `app.js` / `i18n.js` 缓存版本号，避免旧的 JS 缓存导致「读取会话失败：Can't find variable: t」。
 ## 1.4.70
 
 - **任务完成标记协议（心跳可定位中断任务）**：每轮用户消息尾注入 `AIM_TASK_DONE` / `AIM_TASK_PENDING: <进度>` 约定（不改系统提示、不插额外消息）。新增 `/api/tasks/interrupted` 列出缺少完成标记的会话；启动时对所有已有会话（含归档）一次性回填标记；心跳默认提示词与 scratch 同步加入中断巡检。

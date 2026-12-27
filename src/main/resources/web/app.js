@@ -1184,6 +1184,13 @@ function costBoth(cny) {
     return "≈¥" + n.toFixed(dec) + " / ≈$" + (n / usdRate()).toFixed(dec);
 }
 
+// i18n.js 加载失败或旧缓存时兜底，避免「Can't find variable: t」导致读取会话失败。
+if (typeof window.t !== "function") {
+    window.t = function (key) {
+        var d = window.AAIM_I18N && window.AAIM_I18N.zh;
+        return (d && d[key]) || key;
+    };
+}
 function usageHtml(s) {
     const chip = (icon, main, sub, tip) =>
         `<span class="usage-chip" title="${esc(tip)}" data-tip="${esc(tip)}">` +
