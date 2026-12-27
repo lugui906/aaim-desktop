@@ -20,12 +20,17 @@ namespace AaimShell
         internal static readonly List<BrowserWindow> Windows = new List<BrowserWindow>();
         internal static bool SelftestDone;
         internal static bool WinTestDone;
+        internal static bool StartHidden;
+        internal static bool Quitting;
+        internal static NotifyIcon Tray;
 
         private static bool ownsServer;
+        private static string serverRoot;
         private static IntPtr job;
         private static Process server;
         private static System.Windows.Forms.Timer healthTimer;
         private static int failCount;
+        internal static BootContext Boot;
 
         internal static void Log(string message)
         {
@@ -58,7 +63,13 @@ namespace AaimShell
             AppDomain.CurrentDomain.ProcessExit += delegate { Log("=== process exit ==="); };
 
             Log("=== start " + string.Join(" ", args) + " ===");
-            string root = AppDomain.CurrentDomain.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
+            StartHidden = Array.Exists(args, delegate(string a)
+            {
+                return a == "--tray" || a == "--silent" || a == "--autostart-silent";
+            });
+            string root = AppDomain.CurrentDomain.BaseDirectory.TrimEnd(
+                new char[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar });
+            serverRoot = root;
             int port = ReadPort();
             Url = ArgValue(args, "--url");
             if (string.IsNullOrEmpty(Url)) Url = "http://127.0.0.1:" + port + "/";
@@ -69,14 +80,16 @@ namespace AaimShell
             {
                 if (!StartServer(root, port))
                 {
-                    MessageBox.Show("没有找到 Java 运行时，无法启动 Aaim 后端。\r\n请重新安装 Aaim。",
+                    if (StartHidden) Log("server start failed (no java runtime)");
+                    else MessageBox.Show("没有找到 Java 运行时，无法启动 Aaim 后端。\r\n请重新安装 Aaim。",
                         "Aaim", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     return;
                 }
             }
             if (!up && !WaitHealthy(port, 30000))
             {
-                MessageBox.Show("后端在 30 秒内没有就绪。\r\n窗口仍会打开，稍后刷新即可。",
+                if (StartHidden) Log("server not ready in 30s");
+                else MessageBox.Show("后端在 30 秒内没有就绪。\r\n窗口仍会打开，稍后刷新即可。",
                     "Aaim", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
 
@@ -86,13 +99,14 @@ namespace AaimShell
             Application.Run(new BootContext(port));
         }
 
-        private sealed class BootContext : ApplicationContext
+        internal sealed class BootContext : ApplicationContext
         {
             private readonly int port;
 
             internal BootContext(int port)
             {
                 this.port = port;
+                Boot = this;
                 BootAsync();
             }
 
@@ -125,10 +139,37 @@ namespace AaimShell
                     if (job != IntPtr.Zero) Native.AssignProcessToJobObject(job, server.Handle);
                 }
 
-                BrowserWindow first = CreateWindow(Url, true);
+                InitTray();
                 StartHealthWatch(port);
+                if (StartHidden)
+                {
+                    Log("started hidden; tray only");
+                    return;
+                }
+                BrowserWindow first = CreateWindow(Url, true);
                 MainForm = first;
                 Log("window shown");
+            }
+
+            internal void ShowWindow()
+            {
+                try
+                {
+                    if (Windows.Count == 0)
+                    {
+                        BrowserWindow w = CreateWindow(Url, true);
+                        MainForm = w;
+                    }
+                    else
+                    {
+                        BrowserWindow w = Windows[0];
+                        w.Show();
+                        if (w.WindowState == FormWindowState.Minimized)
+                            w.WindowState = FormWindowState.Normal;
+                        w.Activate();
+                    }
+                }
+                catch (Exception ex) { Log("tray show failed: " + ex); }
             }
 
             protected override void OnMainFormClosed(object sender, EventArgs e)
@@ -140,6 +181,61 @@ namespace AaimShell
                 }
                 base.OnMainFormClosed(sender, e);
             }
+        }
+
+        private static void InitTray()
+        {
+            try
+            {
+                if (Tray != null) return;
+                Tray = new NotifyIcon();
+                try { Tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); }
+                catch { }
+                Tray.Text = "Aaim";
+                ContextMenuStrip menu = new ContextMenuStrip();
+                menu.Items.Add("打开 Aaim", null, delegate { ShowAaim(); });
+                menu.Items.Add(new ToolStripSeparator());
+                menu.Items.Add("退出 Aaim", null, delegate { QuitAaim(); });
+                Tray.ContextMenuStrip = menu;
+                Tray.DoubleClick += delegate { ShowAaim(); };
+                Tray.Visible = true;
+                Log("tray ready");
+            }
+            catch (Exception ex) { Log("tray init failed: " + ex); }
+        }
+
+        internal static void ShowAaim()
+        {
+            if (Boot != null) Boot.ShowWindow();
+        }
+
+        // 不弹任何气泡/系统通知：窗口收起后只写日志，用户主动双击托盘图标才会再出现
+        internal static void ShowTrayTip()
+        {
+            try { Log("window hidden; no notification by design"); }
+            catch { }
+        }
+
+        private static void QuitAaim()
+        {
+            Quitting = true;
+            try
+            {
+                HttpWebRequest req = (HttpWebRequest)WebRequest.Create(Url.TrimEnd(new char[] { '/' }) + "/api/shutdown");
+                req.Method = "POST";
+                req.ContentType = "application/json";
+                req.Proxy = null;
+                req.Timeout = 1500;
+                byte[] body = System.Text.Encoding.UTF8.GetBytes("{}");
+                req.ContentLength = body.Length;
+                using (Stream s = req.GetRequestStream()) s.Write(body, 0, body.Length);
+                using (HttpWebResponse r = (HttpWebResponse)req.GetResponse()) { }
+            }
+            catch { }
+            try { if (Tray != null) { Tray.Visible = false; Tray.Dispose(); Tray = null; } } catch { }
+            BrowserWindow[] copy = Windows.ToArray();
+            foreach (BrowserWindow w in copy) { try { w.Close(); } catch { } }
+            Application.ExitThread();
         }
 
         internal static BrowserWindow CreateWindow(string url, bool show)
@@ -167,12 +263,42 @@ namespace AaimShell
                 if (Healthy(port)) { failCount = 0; return; }
                 failCount++;
                 if (failCount == 1) Log("health down, waiting");
-                if (ownsServer && failCount >= 3 && (server == null || server.HasExited))
+                if (failCount >= 3 && (server == null || server.HasExited))
                 {
-                    Log("server gone, closing windows");
+                    int code = -1;
+                    try { if (server != null && server.HasExited) code = server.ExitCode; } catch { }
                     healthTimer.Stop();
-                    BrowserWindow[] copy = Windows.ToArray();
-                    foreach (BrowserWindow w in copy)
+                    // /api/shutdown 正常退出码是 0：这是用户主动退出，不能再拉起。
+                    if (code == 0)
+                    {
+                        Log("server stopped normally, closing windows");
+                        BrowserWindow[] copy = Windows.ToArray();
+                        foreach (BrowserWindow w in copy)
+                        {
+                            try { w.Close(); } catch { }
+                        }
+                        return;
+                    }
+                    Log("server gone, restarting code=" + code);
+                    failCount = 0;
+                    try { if (server != null) server.Dispose(); } catch { }
+                    server = null;
+                    if (StartServer(serverRoot, port))
+                    {
+                        if (job != IntPtr.Zero && server != null)
+                        {
+                            try { Native.AssignProcessToJobObject(job, server.Handle); } catch { }
+                        }
+                        if (WaitHealthy(port, 20000))
+                        {
+                            Log("server restarted");
+                            healthTimer.Start();
+                            return;
+                        }
+                    }
+                    Log("server restart failed, closing windows");
+                    BrowserWindow[] copy2 = Windows.ToArray();
+                    foreach (BrowserWindow w in copy2)
                     {
                         try { w.Close(); } catch { }
                     }
@@ -320,84 +446,6 @@ namespace AaimShell
         internal WebView2 View;
         private bool wired;
 
-        // ---- 无边框窗口（自绘窗口按钮）----
-        private const int WM_NCCALCSIZE = 0x0083;
-        private const int WM_NCHITTEST = 0x0084;
-        private const int HTCLIENT = 1;
-        private const int HTCAPTION = 2;
-        private const int HTLEFT = 10, HTRIGHT = 11, HTTOP = 12, HTTOPLEFT = 13,
-                          HTTOPRIGHT = 14, HTBOTTOM = 15, HTBOTTOMLEFT = 16, HTBOTTOMRIGHT = 17;
-
-        private int S(int logical) { return (int)Math.Round(logical * DeviceDpi / 96.0); }
-
-        protected override void WndProc(ref Message m)
-        {
-            if (m.Msg == WM_NCCALCSIZE && m.WParam != IntPtr.Zero)
-            {
-                // 去掉系统标题栏与边框，但保留 WS_THICKFRAME：缩放、贴靠、阴影都还能用
-                m.Result = IntPtr.Zero;
-                return;
-            }
-
-            if (m.Msg == WM_NCHITTEST)
-            {
-                base.WndProc(ref m);
-                if ((int)m.Result != HTCLIENT) return;   // 系统已经判定为边框/按钮，直接用
-
-                int lp = m.LParam.ToInt32();
-                int sx = (short)(lp & 0xFFFF);
-                int sy = (short)((lp >> 16) & 0xFFFF);
-                Point p = PointToClient(new Point(sx, sy));
-                int w = ClientSize.Width;
-                int h = ClientSize.Height;
-                int f = S(6);
-
-                bool left = p.X < f, right = p.X >= w - f;
-                bool top = p.Y < f, bottom = p.Y >= h - f;
-                if (top && left) { m.Result = (IntPtr)HTTOPLEFT; return; }
-                if (top && right) { m.Result = (IntPtr)HTTOPRIGHT; return; }
-                if (bottom && left) { m.Result = (IntPtr)HTBOTTOMLEFT; return; }
-                if (bottom && right) { m.Result = (IntPtr)HTBOTTOMRIGHT; return; }
-                if (left) { m.Result = (IntPtr)HTLEFT; return; }
-                if (right) { m.Result = (IntPtr)HTRIGHT; return; }
-                if (top) { m.Result = (IntPtr)HTTOP; return; }
-                if (bottom) { m.Result = (IntPtr)HTBOTTOM; return; }
-
-                // 顶栏中段可以拖动窗口（左右两端留给界面按钮，避免点按钮变成拖窗口）
-                if (p.Y < S(46) && p.X > S(120) && p.X < w - S(300))
-                {
-                    m.Result = (IntPtr)HTCAPTION;
-                    return;
-                }
-                m.Result = (IntPtr)HTCLIENT;
-                return;
-            }
-
-            base.WndProc(ref m);
-        }
-
-        protected override void OnResize(EventArgs e)
-        {
-            base.OnResize(e);
-            // 最大化时无边框窗口会比工作区大一圈，用内边距把内容拉回可见区域
-            bool max = WindowState == FormWindowState.Maximized;
-            int pad = max ? S(8) : 0;
-            if (Padding.All != pad) Padding = new Padding(pad);
-            Native.SetRoundedCorners(Handle, !max);
-            if (max != lastMaximized)
-            {
-                lastMaximized = max;
-                try
-                {
-                    if (View != null && View.CoreWebView2 != null)
-                        View.CoreWebView2.PostWebMessageAsJson("{\"type\":\"winstate\",\"maximized\":" + (max ? "true" : "false") + "}");
-                }
-                catch { }
-            }
-        }
-
-        private bool lastMaximized;
-
         internal BrowserWindow()
         {
             Text = "Aaim";
@@ -415,11 +463,119 @@ namespace AaimShell
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); }
             catch { }
 
+            // 记住上次的窗口大小/位置/最大化状态
+            bool hasSaved;
+            Rectangle saved;
+            bool savedMax;
+            LoadWindowBounds(out hasSaved, out saved, out savedMax);
+            if (hasSaved)
+            {
+                StartPosition = FormStartPosition.Manual;
+                Bounds = saved;
+                if (savedMax) WindowState = FormWindowState.Maximized;
+                lastState = WindowState;
+            }
+
             FormClosed += delegate { Program.Log("window closed"); };
+            FormClosing += delegate(object s, FormClosingEventArgs e)
+            {
+                SaveWindowBounds();
+                // 点窗口右上角 × 只收进托盘；真正退出走托盘菜单 / 更多 → 退出 Aaim。
+                if (!Program.Quitting && e.CloseReason == CloseReason.UserClosing)
+                {
+                    e.Cancel = true;
+                    Hide();
+                    Program.ShowTrayTip();
+                }
+            };
+            ResizeEnd += delegate { SaveWindowBounds(); };
+            // 切走窗口 / 托盘退出前再存一次，避免某些关闭路径漏掉最后一次拖拽尺寸。
+            Deactivate += delegate { SaveWindowBounds(); };
             View = new WebView2();
             View.Dock = DockStyle.Fill;
             View.DefaultBackgroundColor = Color.FromArgb(0xF9, 0xF8, 0xF8);
             Controls.Add(View);
+        }
+
+        private FormWindowState lastState = FormWindowState.Normal;
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            if (WindowState != lastState)
+            {
+                lastState = WindowState;
+                SaveWindowBounds();
+            }
+        }
+
+        private static string WindowBoundsFile
+        {
+            get
+            {
+                string dir = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Aaim");
+                return Path.Combine(dir, "window.txt");
+            }
+        }
+
+        private static void LoadWindowBounds(out bool has, out Rectangle rect, out bool maximized)
+        {
+            has = false;
+            rect = Rectangle.Empty;
+            maximized = false;
+            try
+            {
+                string p = WindowBoundsFile;
+                if (!File.Exists(p)) return;
+                string[] parts = File.ReadAllText(p).Trim().Split(',');
+                if (parts.Length < 5) return;
+                int x, y, w, h, m;
+                if (!int.TryParse(parts[0], out x) || !int.TryParse(parts[1], out y) ||
+                    !int.TryParse(parts[2], out w) || !int.TryParse(parts[3], out h) ||
+                    !int.TryParse(parts[4], out m)) return;
+                if (w < 400 || h < 300) return;
+                Rectangle wa = Screen.PrimaryScreen.WorkingArea;
+                if (w > wa.Width) w = wa.Width;
+                if (h > wa.Height) h = wa.Height;
+                Rectangle r = new Rectangle(x, y, w, h);
+                // 换过显示器/分辨率后旧坐标可能落在屏幕外：仍记住上次的大小，只把位置居中。
+                bool onScreen = false;
+                foreach (Screen s in Screen.AllScreens)
+                {
+                    Rectangle inter = Rectangle.Intersect(r, s.WorkingArea);
+                    if (inter.Width >= 120 && inter.Height >= 80) { onScreen = true; break; }
+                }
+                if (!onScreen)
+                {
+                    r.X = wa.X + (wa.Width - w) / 2;
+                    r.Y = wa.Y + (wa.Height - h) / 2;
+                }
+                rect = r;
+                maximized = (m == 1);
+                has = true;
+            }
+            catch { }
+        }
+
+        private void SaveWindowBounds()
+        {
+            try
+            {
+                // 最小化时 Bounds 是 (-32000,-32000,160,28)，必须用 RestoreBounds，
+                // 否则「最小化后从托盘退出」会用假尺寸覆盖上次正常窗口大小。
+                Rectangle r = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+                if (r.IsEmpty || r.Width < 400 || r.Height < 300) return;
+                int m = WindowState == FormWindowState.Maximized ? 1 : 0;
+                string p = WindowBoundsFile;
+                Directory.CreateDirectory(Path.GetDirectoryName(p));
+                string tmp = p + ".tmp";
+                File.WriteAllText(tmp,
+                    string.Format("{0},{1},{2},{3},{4}", r.X, r.Y, r.Width, r.Height, m));
+                File.Copy(tmp, p, true);
+                File.Delete(tmp);
+            }
+            catch { }
         }
 
         internal async System.Threading.Tasks.Task InitAsync(string url)
