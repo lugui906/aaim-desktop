@@ -1141,14 +1141,15 @@ class Tools(@Volatile var cfg: Config, private val platform: Platform) {
                     }
                     if (regionJson.isNotBlank()) {
                         val r = runCatching { Json.parseToJsonElement(regionJson) as? JsonObject }.getOrNull()
-                            ?: return "ERROR: region 必须是 JSON 对象，如 {"x_min":0.1,"y_min":0.1,"x_max":0.9,"y_max":0.9}"
-                        fun num(k: String, dflt: Double): Double =
-                            (r[k]?.jsonPrimitive?.doubleOrNull ?: dflt).also {
-                                if (it < 0.0 || it > 1.0) return "ERROR: region 坐标必须在 0–1 之间"
-                            }
-                        val x0 = num("x_min", 0.0); val y0 = num("y_min", 0.0)
-                        val x1 = num("x_max", 1.0); val y1 = num("y_max", 1.0)
-                        if (x1 <= x0 || y1 <= y0) return "ERROR: region 要求 x_max>x_min 且 y_max>y_min"
+                            ?: return "ERROR: region 必须是 JSON 对象（x_min / y_min / x_max / y_max）"
+                        val x0 = r["x_min"]?.jsonPrimitive?.doubleOrNull ?: 0.0
+                        val y0 = r["y_min"]?.jsonPrimitive?.doubleOrNull ?: 0.0
+                        val x1 = r["x_max"]?.jsonPrimitive?.doubleOrNull ?: 1.0
+                        val y1 = r["y_max"]?.jsonPrimitive?.doubleOrNull ?: 1.0
+                        if (listOf(x0, y0, x1, y1).any { it < 0.0 || it > 1.0 })
+                            return "ERROR: region 坐标必须在 0–1 之间"
+                        if (x1 <= x0 || y1 <= y0)
+                            return "ERROR: region 要求 x_max>x_min 且 y_max>y_min"
                         put("region", buildJsonObject {
                             put("x_min", x0); put("y_min", y0); put("x_max", x1); put("y_max", y1)
                         })
@@ -1189,7 +1190,7 @@ class Tools(@Volatile var cfg: Config, private val platform: Platform) {
         return sb.toString().trim() + "\n\n[Search API 文本/图片搜索同价：¥5 / 1000 次成功请求；仅 HTTP 200 且结果非空计费]"
     }
 
-    /** 服务商抓取（DeepSeek /v1/tools/fetch），返回 Markdown/正文。 */
+    /** 服务商抓取    /** 服务商抓取（DeepSeek /v1/tools/fetch），返回 Markdown/正文。 */
     private fun fetchViaApi(url: String, timeoutSec: Int): String? {
         if ((cfg.webApiBase.ifBlank { cfg.baseUrl }).isBlank() || providerKey().isBlank()) return null
         val body = buildJsonObject { put("url", url) }.toString()
