@@ -143,29 +143,20 @@ window.applyI18n = function () {
   if (document.documentElement) document.documentElement.lang =
     ({ zh: "zh-CN", en: "en", ja: "ja", fr: "fr", es: "es" })[lang] || "zh-CN";
   document.querySelectorAll("[data-i18n]").forEach(function (el) {
-    var v = dict[el.getAttribute("data-i18n")];
+    var k = el.getAttribute("data-i18n");
+    var v = dict[k] != null ? dict[k] : zh[k];
     if (v != null) el.textContent = v;
   });
   document.querySelectorAll("[data-i18n-ph]").forEach(function (el) {
-    var v = dict[el.getAttribute("data-i18n-ph")];
+    var k = el.getAttribute("data-i18n-ph");
+    var v = dict[k] != null ? dict[k] : zh[k];
     if (v != null) el.placeholder = v;
   });
   document.querySelectorAll("[data-i18n-title]").forEach(function (el) {
-    var v = dict[el.getAttribute("data-i18n-title")];
+    var k = el.getAttribute("data-i18n-title");
+    var v = dict[k] != null ? dict[k] : zh[k];
     if (v != null) el.title = v;
   });
-  // 静态文本反查：用中文原值定位键，切换语言时恢复原文再替换，支持来回切换。
-  var rev = {};
-  Object.keys(zh).forEach(function (k) { if (zh[k]) rev[zh[k]] = k; });
-  var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  var n;
-  while ((n = walker.nextNode())) {
-    var p = n.parentElement;
-    if (!p || p.closest("[data-i18n],script,style,option")) continue;
-    if (n._aaimOrig == null) n._aaimOrig = n.nodeValue;
-    var orig = String(n._aaimOrig).trim();
-    var key = rev[orig];
-    if (key && dict[key]) n.nodeValue = n._aaimOrig.replace(orig, dict[key]);
-    else n.nodeValue = n._aaimOrig;
-  }
+  var sel = document.getElementById("uiLang");
+  if (sel && sel.value !== lang) sel.value = lang;
 };

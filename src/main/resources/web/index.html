@@ -134,9 +134,9 @@
         <button class="chip icon-only" id="sidebarToggle" title="收起/展开侧栏"><svg class="icon"><use href="#i-menu"/></svg></button>
         <!-- 参考页顶栏是「菜单键 + 会话标题」，不是品牌名。
              品牌放在侧栏顶部（见下面的 .brand-row）。 -->
-        <div class="top-title" id="topTitle">新对话</div>
+        <div class="top-title" id="topTitle" data-i18n="new.chat">新对话</div>
         <div class="spacer"></div>
-        <button class="chip icon-only" id="settingsBtn" title="设置"><svg class="icon"><use href="#i-settings"/></svg></button>
+        <button class="chip icon-only" id="settingsBtn" title="设置" data-i18n-title="settings"><svg class="icon"><use href="#i-settings"/></svg></button>
         <div class="more-wrap">
             <button class="chip icon-only" id="moreBtn" title="更多" aria-haspopup="true" aria-expanded="false"><svg class="icon"><use href="#i-more"/></svg></button>
             <div class="more-menu hidden" id="moreMenu" role="menu">
@@ -185,7 +185,7 @@
                     <small>桌面 AI 助手</small>
                 </div>
             </div>
-            <button class="chip primary side-new" id="newChatBtn"><svg class="icon"><use href="#i-plus"/></svg>新对话</button>
+            <button class="chip primary side-new" id="newChatBtn" data-i18n="new.chat"><svg class="icon"><use href="#i-plus"/></svg>新对话</button>
 
             <div class="side-sec grow">
                 <div class="side-title">
@@ -260,15 +260,15 @@
                     </button>
                 </div>
                 <div class="input-card">
-                    <textarea id="input" rows="1" placeholder="给 Aaim 一个任务…"></textarea>
+                    <textarea id="input" rows="1" placeholder="给 Aaim 一个任务…" data-i18n-ph="input.placeholder"></textarea>
                     <div class="input-actions">
                         <button class="icon-btn tool" id="attachBtn" title="上传任意类型文件（AI 将获得文件路径）"><svg class="icon"><use href="#i-clip"/></svg></button>
                         <button class="icon-btn tool" id="micBtn" title="语音输入（点击开始/停止）"><svg class="icon"><use href="#i-mic"/></svg></button>
                         <button class="icon-btn tool call-chip" id="callBtn" title="语音通话（停顿自动发送，自动朗读）"><svg class="icon"><use href="#i-phone"/></svg></button>
                         <button class="icon-btn tool hidden call-ctrl" id="callMuteBtn" title="静音"><svg class="icon"><use href="#i-mic"/></svg></button>
                         <button class="icon-btn tool hidden call-ctrl" id="callStopBtn" title="打断"><svg class="icon"><use href="#i-stop"/></svg></button>
-                        <button class="icon-btn primary" id="sendBtn" title="发送"><svg class="icon"><use href="#i-arrow-up"/></svg></button>
-                        <button class="icon-btn warn hidden" id="stopBtn" title="停止"><svg class="icon"><use href="#i-stop"/></svg></button>
+                        <button class="icon-btn primary" id="sendBtn" title="发送" data-i18n-title="send"><svg class="icon"><use href="#i-arrow-up"/></svg></button>
+                        <button class="icon-btn warn hidden" id="stopBtn" title="停止" data-i18n-title="stop"><svg class="icon"><use href="#i-stop"/></svg></button>
                     </div>
                 </div>
                 <div class="input-hint">
@@ -285,22 +285,22 @@
     <div id="settingsModal" class="modal-mask hidden">
         <div class="modal settings-modal">
             <div class="modal-head">
-                <span class="modal-title"><svg class="icon"><use href="#i-settings"/></svg>设置中心</span>
+                <span class="modal-title" data-i18n="settings.center"><svg class="icon"><use href="#i-settings"/></svg>设置中心</span>
                 <button class="modal-close" id="settingsClose"><svg class="icon"><use href="#i-x"/></svg></button>
             </div>
             <div class="modal-body settings-body">
-                <input id="settingsSearch" class="settings-search" type="search" placeholder="搜索设置…" autocomplete="off">
+                <input id="settingsSearch" class="settings-search" type="search" placeholder="搜索设置…" autocomplete="off" data-i18n-ph="settings.search">
                 <div class="settings-columns">
                 <nav id="settingsNav" class="settings-nav" role="tablist" aria-label="设置分类">
-                    <button type="button" role="tab" aria-selected="true" class="settings-nav-item selected" data-tab="common">常用</button>
-                    <button type="button" role="tab" aria-selected="false" class="settings-nav-item" data-tab="model">模型</button>
-                    <button type="button" role="tab" aria-selected="false" class="settings-nav-item" data-tab="api">接口与密钥</button>
-                    <button type="button" role="tab" aria-selected="false" class="settings-nav-item" data-tab="look">外观</button>
-                    <button type="button" role="tab" aria-selected="false" class="settings-nav-item" data-tab="cost">成本控制</button>
-                    <button type="button" role="tab" aria-selected="false" class="settings-nav-item" data-tab="auto">自动化</button>
-                    <button type="button" role="tab" aria-selected="false" class="settings-nav-item" data-tab="plugins">插件</button>
-                    <button type="button" role="tab" aria-selected="false" class="settings-nav-item" data-tab="resources">技能与 MCP</button>
-                    <button type="button" role="tab" aria-selected="false" class="settings-nav-item" data-tab="apps">应用</button>
+                    <button type="button" role="tab" aria-selected="true" class="settings-nav-item selected" data-tab="common" data-i18n="tab.common">常用</button>
+                    <button type="button" role="tab" aria-selected="false" class="settings-nav-item" data-tab="model" data-i18n="tab.model">模型</button>
+                    <button type="button" role="tab" aria-selected="false" class="settings-nav-item" data-tab="api" data-i18n="tab.api">接口与密钥</button>
+                    <button type="button" role="tab" aria-selected="false" class="settings-nav-item" data-tab="look" data-i18n="tab.look">外观</button>
+                    <button type="button" role="tab" aria-selected="false" class="settings-nav-item" data-tab="cost" data-i18n="cost.control">成本控制</button>
+                    <button type="button" role="tab" aria-selected="false" class="settings-nav-item" data-tab="auto" data-i18n="tab.auto">自动化</button>
+                    <button type="button" role="tab" aria-selected="false" class="settings-nav-item" data-tab="plugins" data-i18n="tab.plugins">插件</button>
+                    <button type="button" role="tab" aria-selected="false" class="settings-nav-item" data-tab="resources" data-i18n="tab.resources">技能与 MCP</button>
+                    <button type="button" role="tab" aria-selected="false" class="settings-nav-item" data-tab="apps" data-i18n="tab.apps">应用</button>
                 </nav>
                 <div id="settingsContent" class="settings-content">
                                         <section id="setTabCommon" role="tabpanel">
@@ -314,14 +314,14 @@
                         </select>
                         <h3 class="settings-section-title">一键跳转</h3>
                         <div class="settings-jumps">
-                            <button type="button" class="settings-jump" data-jump="model">模型</button>
-                            <button type="button" class="settings-jump" data-jump="api">接口与密钥</button>
-                            <button type="button" class="settings-jump" data-jump="look">外观</button>
-                            <button type="button" class="settings-jump" data-jump="cost">成本控制</button>
-                            <button type="button" class="settings-jump" data-jump="auto">自动化</button>
-                            <button type="button" class="settings-jump" data-jump="plugins">插件</button>
-                            <button type="button" class="settings-jump" data-jump="resources">技能与 MCP</button>
-                            <button type="button" class="settings-jump" data-jump="apps">应用</button>
+                            <button type="button" class="settings-jump" data-jump="model" data-i18n="tab.model">模型</button>
+                            <button type="button" class="settings-jump" data-jump="api" data-i18n="tab.api">接口与密钥</button>
+                            <button type="button" class="settings-jump" data-jump="look" data-i18n="tab.look">外观</button>
+                            <button type="button" class="settings-jump" data-jump="cost" data-i18n="cost.control">成本控制</button>
+                            <button type="button" class="settings-jump" data-jump="auto" data-i18n="tab.auto">自动化</button>
+                            <button type="button" class="settings-jump" data-jump="plugins" data-i18n="tab.plugins">插件</button>
+                            <button type="button" class="settings-jump" data-jump="resources" data-i18n="tab.resources">技能与 MCP</button>
+                            <button type="button" class="settings-jump" data-jump="apps" data-i18n="tab.apps">应用</button>
                         </div>
                     </section>
 
@@ -329,7 +329,7 @@
                     <div id="setTabModel" role="tabpanel" class="hidden">
                     <label class="lbl">当前模型（自动检测 · 记住上次选择）</label>
                     <div class="model-row">
-                        <select id="modelSelect" title="模型"></select>
+                        <select id="modelSelect" title="模型" data-i18n-title="tab.model"></select>
                         <button class="chip" id="detectBtn"><svg class="icon"><use href="#i-refresh"/></svg>检测</button>
                     </div>
                     <label class="lbl-spaced lbl">切换模型</label>
@@ -435,15 +435,15 @@
 
                 <!-- ===== 成本实验 ===== -->
                 <div id="setTabLab" role="tabpanel" class="hidden">
-                    <h3 class="settings-section-title">成本控制</h3>
-                    <label class="setting-switch"><span>成本控制</span><input type="checkbox" id="labEnabledSeg" data-cost-key="labEnabled"><span class="switch-track"></span></label>
+                    <h3 class="settings-section-title" data-i18n="cost.control">成本控制</h3>
+                    <label class="setting-switch" data-i18n="cost.control"><span>成本控制</span><input type="checkbox" id="labEnabledSeg" data-cost-key="labEnabled"><span class="switch-track"></span></label>
                     <div id="costStatusLine" class="cost-status-line">省钱模式当前状态：检测中…</div>
 
-                    <label class="lbl-spaced lbl" for="priceDecimals">价格小数位数（0–8）</label>
+                    <label class="lbl-spaced lbl" for="priceDecimals" data-i18n="cost.decimals">价格小数位数（0–8）</label>
                     <input id="priceDecimals" class="settings-input" style="width:120px;" type="number" min="0" max="8" step="1" placeholder="默认 4">
                     <div class="settings-hint settings-hint-sm muted">只影响界面和成本统计里价格（¥ / $）的小数位数。</div>
-                    <label class="setting-switch"><span>美元显示（USD）</span><input type="checkbox" id="costCurrencyUsd"><span class="switch-track"></span></label>
-                    <label class="lbl-spaced lbl" for="usdRate">汇率（1 USD = ? CNY）</label>
+                    <label class="setting-switch" data-i18n="cost.usd"><span>美元显示（USD）</span><input type="checkbox" id="costCurrencyUsd"><span class="switch-track"></span></label>
+                    <label class="lbl-spaced lbl" for="usdRate" data-i18n="cost.rate">汇率（1 USD = ? CNY）</label>
                     <input id="usdRate" class="settings-input" style="width:120px;" type="number" min="1" max="20" step="0.01" placeholder="默认 7.2">
                     <div class="settings-hint settings-hint-sm muted">按汇率换算显示；计费仍以厂商官方人民币牌价估算。</div>
                     <div class="settings-hint settings-hint-sm muted">
@@ -452,9 +452,9 @@
                     </div>
 
                     <label class="lbl-spaced lbl">原语</label>
-                    <label class="setting-switch"><span>缓存锚定</span><input type="checkbox" id="labCacheSeg" data-cost-key="labCache"><span class="switch-track"></span></label>
-                    <label class="setting-switch"><span>缓冲修剪</span><input type="checkbox" id="labPruneSeg" data-cost-key="labPrune"><span class="switch-track"></span></label>
-                    <label class="setting-switch"><span>历史重建</span><input type="checkbox" id="labReconstructSeg" data-cost-key="labReconstruct"><span class="switch-track"></span></label>
+                    <label class="setting-switch" data-i18n="cost.cache"><span>缓存锚定</span><input type="checkbox" id="labCacheSeg" data-cost-key="labCache"><span class="switch-track"></span></label>
+                    <label class="setting-switch" data-i18n="cost.prune"><span>缓冲修剪</span><input type="checkbox" id="labPruneSeg" data-cost-key="labPrune"><span class="switch-track"></span></label>
+                    <label class="setting-switch" data-i18n="cost.rebuild"><span>历史重建</span><input type="checkbox" id="labReconstructSeg" data-cost-key="labReconstruct"><span class="switch-track"></span></label>
 
                     <label class="lbl-spaced lbl">生命周期</label>
 
@@ -492,7 +492,7 @@
                            inputmode="numeric" placeholder="默认 24000">
 
                     <div style="display:flex;justify-content:flex-end;">
-                        <button class="chip primary" id="labSave">应用</button>
+                        <button class="chip primary" id="labSave" data-i18n="tab.apps">应用</button>
                     </div>
 
                     <label class="lbl-spaced lbl">本次会话统计</label>
@@ -504,7 +504,7 @@
                 <!-- ===== 自动化 / 通道 ===== -->
                 <div id="setTabAuto" role="tabpanel" class="hidden">
                     <h3 class="settings-section-title">心跳巡检（OpenClaw 风格自动化任务）</h3>
-                    <label class="setting-switch"><span>启用心跳巡检</span><input type="checkbox" id="hbEnabled"><span class="switch-track"></span></label>
+                    <label class="setting-switch" data-i18n="heartbeat.enable"><span>启用心跳巡检</span><input type="checkbox" id="hbEnabled"><span class="switch-track"></span></label>
                     <div class="settings-row">
                         <input id="hbInterval" class="settings-input" style="width:150px;" type="number" min="30" step="30" placeholder="间隔秒数">
                         <input id="hbDeliver" class="settings-input" style="flex:1;min-width:150px;" placeholder="投递目标（留空=默认通道），如 webhook / telegram / wechat / none">
@@ -688,7 +688,7 @@
             <div class="modal-foot">
                 <button class="chip" id="imagePreviewCrop">裁剪</button>
                 <button class="chip" id="imagePreviewDraw">圈画</button>
-                <button class="chip" id="imagePreviewApply hidden">应用</button>
+                <button class="chip" id="imagePreviewApply hidden" data-i18n="tab.apps">应用</button>
                 <button class="chip" id="imagePreviewRetake">再拍</button>
                 <button class="chip primary" id="imagePreviewDone">完成</button>
             </div>
@@ -973,8 +973,8 @@
     <div id="pluginMounts"></div>
 
     <script src="katex.min.js"></script>
-    <script src="i18n.js?v=20261227b"></script>
-    <script src="app.js?v=20261227b"></script>
+    <script src="i18n.js?v=20261227c"></script>
+    <script src="app.js?v=20261227c"></script>
     <script src="android-ui.js?v=20261119e"></script>
     <script src="onboarding.js"></script>
 </body>

@@ -5739,6 +5739,7 @@ async function checkForUpdate() {
     try {
         config = Object.assign(config, await api("/api/config"));
     } catch (e) { }
+    try { applyI18n(); } catch (e) { }
     if (!config.engine) config.engine = "chat";
     // 半屏 / 窄窗口启动时侧栏默认收起，避免抽屉直接盖住正文。
     if (window.innerWidth <= 760) config.sidebar_open = false;

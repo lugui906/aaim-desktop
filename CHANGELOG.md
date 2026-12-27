@@ -1,5 +1,8 @@
 # Aaim 更新日志
 
+## 1.4.72
+
+- **修复无法切换语言**：`applyI18n` 改为纯属性驱动（`data-i18n` / `data-i18n-ph` / `data-i18n-title`），不再依赖首次中文文本的反向缓存，避免首次以英文加载后卡死在某语言；启动时即应用当前语言，并升级前端缓存版本号强制刷新。中/英/日/法/西五语切换已做往返回归验证。
 ## 1.4.71
 
 - **心跳不再发送 AAIM-TASK-DOWN 等状态标记**：自动化/心跳回合不再注入 `AIM_TASK_DONE` 任务协议（避免与 `HEARTBEAT_OK` / `NO_REPLY` 静默规则冲突）；投递前清理 `AIM_TASK_DONE` / `AIM_TASK_PENDING` / `AAIM-TASK-DOWN` 等标记行，清理后为空即静默。线上心跳提示词与 scratch 同步改写。
