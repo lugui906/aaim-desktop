@@ -17,3 +17,4 @@ jobs:
       - name: Web syntax check
         run: |
           for f in src/main/resources/web/*.js; do node --check "$f"; done
+          node tools/test-i18n.js

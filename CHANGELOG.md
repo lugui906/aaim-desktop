@@ -1,5 +1,8 @@
 # Aaim 更新日志
 
+## 1.4.73
+
+- **再次修复无法切换语言（真正根因）**：`app.js` 的 `config` 是 `let` 词法全局，不是 `window.config`；`i18n.js` 此前只从 `window.config.ui_lang` 读语言，永远拿到 undefined，导致选完下拉框立即弹回中文。现改为优先读词法 `config.ui_lang`，并在 WebKitGTK 实机验证 zh/en/ja/fr/es 往返切换。
 ## 1.4.72
 
 - **修复无法切换语言**：`applyI18n` 改为纯属性驱动（`data-i18n` / `data-i18n-ph` / `data-i18n-title`），不再依赖首次中文文本的反向缓存，避免首次以英文加载后卡死在某语言；启动时即应用当前语言，并升级前端缓存版本号强制刷新。中/英/日/法/西五语切换已做往返回归验证。

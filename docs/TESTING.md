@@ -16,6 +16,7 @@
 ```bash
 node --check src/main/resources/web/app.js
 node --check src/main/resources/web/i18n.js
+node tools/test-i18n.js
 python3 tools/check-web-assets.py  # 如有
 ```
 

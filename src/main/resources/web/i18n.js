@@ -126,7 +126,14 @@ window.AAIM_I18N = {
 };
 
 window.uiLang = function () {
-  var v = String((window.config && window.config.ui_lang) || "zh").toLowerCase();
+  // app.js 用 `let config`（词法全局，不是 window.config）；直接读 window.config 永远 undefined，
+  // 会导致界面语言始终被强制成 zh、下拉框刚选就弹回。
+  var v = "zh";
+  try {
+    if (typeof config !== "undefined" && config && config.ui_lang) v = String(config.ui_lang);
+    else if (window.config && window.config.ui_lang) v = String(window.config.ui_lang);
+  } catch (e) { }
+  v = v.trim().toLowerCase();
   return window.AAIM_I18N[v] ? v : "zh";
 };
 
