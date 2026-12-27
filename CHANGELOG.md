@@ -1,5 +1,8 @@
 # Aaim 更新日志
 
+## 1.4.76
+
+- 去掉「操作过程」折叠行右侧的「N 次工具 · N 段思考 · 时长」统计（回答下方的用量胶囊不受影响）。
 ## 1.4.75
 
 - Windows 外壳同步：修复「记住上次窗口大小」——最小化后从托盘退出改用 `RestoreBounds`、外接屏拔掉后保留大小并居中、原子保存 `window.txt`；同步更新 `tools/aaimshell/` 与 `installer/shell/` 的 `Shell.cs` 和 `Aaim.exe`。

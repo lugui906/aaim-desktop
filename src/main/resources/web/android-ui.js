@@ -240,24 +240,9 @@
     var lab = document.createElement("span");
     lab.className = "fold-label";
     lab.textContent = labelText;
-    var meta = document.createElement("span");
-    meta.className = "fold-meta";
-    // segs.length 是时间线段数（think + tool + text），不是模型步数/工具数。
-    // 显示真实工具调用数与思考段数，避免把 93 次工具 + 44 段思考误报成 140 步。
-    var toolCount = 0;
-    var thinkCount = 0;
-    segs.forEach(function (s) {
-      if (!s) return;
-      if (s.type === "tool") toolCount++;
-      else if (s.type === "think") thinkCount++;
-    });
-    var stats = [];
-    if (toolCount) stats.push(toolCount + " 次工具");
-    if (thinkCount) stats.push(thinkCount + " 段思考");
-    if (!stats.length) stats.push(segs.length + " 段");
-    meta.textContent = stats.join(" · ") + " · " + (fmtSec(groupMs(segs)) || "0s");
+    // 按用户要求：折叠行右侧不再显示「N 次工具 · N 段思考 · 时长」，
+    // 用量明细仍保留在回答下方的用量胶囊里。
     sum.appendChild(lab);
-    sum.appendChild(meta);
     det.appendChild(sum);
 
     var wrap = document.createElement("div");
