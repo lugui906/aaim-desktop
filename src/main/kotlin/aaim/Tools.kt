@@ -69,7 +69,7 @@ class Tools(@Volatile var cfg: Config, private val platform: Platform) {
         "sh", "shell", "parallelSh", "read", "readFile", "read", "write", "writeFile", "edit", "editFile",
         "appendFile", "deleteFile", "renameFile", "copyFile", "listDir", "glob", "grep", "patch",
         "nameConversation", "suggestNext",
-        "fetchUrl", "webSearch",
+        "fetchUrl", "webSearch", "imageSearch",
         "browserOpen", "browserText", "browserClick", "browserType",
         "browserEval", "browserScreenshot", "browserClose",
         "remember", "recall", "betterChat", "designWithChat",
@@ -1064,6 +1064,7 @@ class Tools(@Volatile var cfg: Config, private val platform: Platform) {
     private fun searchViaApi(query: String, limit: Int, timeoutSec: Int): String? {
         if ((cfg.webApiBase.ifBlank { cfg.baseUrl }).isBlank() || providerKey().isBlank()) return null
         val body = buildJsonObject {
+            put("type", "text")
             put("query", query)
             put("count", limit.coerceIn(1, 50))
             put("need_content", true)
@@ -1094,7 +1095,98 @@ class Tools(@Volatile var cfg: Config, private val platform: Platform) {
             }
             sb.append('\n')
         }
+        if (n > 0) CostLab.recordSearch(currentSid(), 1)
         return if (n == 0) null else sb.toString().trim()
+    }
+
+    /** DeepSeek Search API 图片搜索：text_to_image（以文搜图）/ image_to_image（以图搜图，可附带文字与区域）。 */
+    private fun imageSearchViaApi(
+        mode: String,
+        query: String,
+        imagePath: String,
+        imageUrl: String,
+        regionJson: String,
+        count: Int,
+        timeoutSec: Int,
+    ): String {
+        val p = Providers.resolve(cfg.baseUrl, cfg.model, cfg.provider)
+        if (cfg.webMode == "device" || !Providers.isDeepSeek(p, cfg.baseUrl)) {
+            return "ERROR: 图片搜索需要 DeepSeek Search API（把接口地址设为 api.deepseek.com，且联网方式=api）"
+        }
+        if (providerKey().isBlank()) return "ERROR: 缺少 DeepSeek API Key"
+        if (mode != "text_to_image" && mode != "image_to_image") return "ERROR: mode 只能是 text_to_image 或 image_to_image"
+        val body = buildJsonObject {
+            put("type", mode)
+            if (query.isNotBlank()) put("query", query.take(10_000))
+            put("count", count.coerceIn(1, 50))
+            put("need_content", false)
+            if (mode == "text_to_image") {
+                if (query.isBlank()) return "ERROR: 以文搜图必须提供 query"
+            } else {
+                val hasPath = imagePath.isNotBlank()
+                val hasUrl = imageUrl.isNotBlank()
+                if (hasPath == hasUrl) return "ERROR: 以图搜图必须且只能传 image_path 或 image_url 之一"
+                val img = buildJsonObject {
+                    if (hasUrl) {
+                        if (!imageUrl.startsWith("http://", true) && !imageUrl.startsWith("https://", true))
+                            return "ERROR: image_url 必须是 HTTP/HTTPS 地址"
+                        put("url", imageUrl.take(8192))
+                    } else {
+                        val f = File(expand(imagePath))
+                        if (!f.isFile) return "ERROR: 图片不存在：$imagePath"
+                        if (f.length() > 32L * 1024 * 1024) return "ERROR: 查询图片不能超过 32 MiB"
+                        if (f.extension.lowercase() !in setOf("jpg", "jpeg", "png", "gif", "webp"))
+                            return "ERROR: 查询图片仅支持 JPEG / PNG / GIF / WebP"
+                        put("base64", java.util.Base64.getEncoder().encodeToString(f.readBytes()))
+                    }
+                    if (regionJson.isNotBlank()) {
+                        val r = runCatching { Json.parseToJsonElement(regionJson) as? JsonObject }.getOrNull()
+                            ?: return "ERROR: region 必须是 JSON 对象，如 {"x_min":0.1,"y_min":0.1,"x_max":0.9,"y_max":0.9}"
+                        fun num(k: String, dflt: Double): Double =
+                            (r[k]?.jsonPrimitive?.doubleOrNull ?: dflt).also {
+                                if (it < 0.0 || it > 1.0) return "ERROR: region 坐标必须在 0–1 之间"
+                            }
+                        val x0 = num("x_min", 0.0); val y0 = num("y_min", 0.0)
+                        val x1 = num("x_max", 1.0); val y1 = num("y_max", 1.0)
+                        if (x1 <= x0 || y1 <= y0) return "ERROR: region 要求 x_max>x_min 且 y_max>y_min"
+                        put("region", buildJsonObject {
+                            put("x_min", x0); put("y_min", y0); put("x_max", x1); put("y_max", y1)
+                        })
+                    }
+                }
+                put("image", img)
+            }
+        }.toString()
+        val raw = httpPostJson(providerUrl("/tools/search"), body, timeoutSec.coerceIn(5, 120) * 1000)
+            ?: return "ERROR: DeepSeek Search API 请求失败（检查网络/余额/429）"
+        val root = runCatching { Json.parseToJsonElement(raw) as? JsonObject }.getOrNull()
+            ?: return "ERROR: 搜索响应不是合法 JSON"
+        val arr = root["results"] as? JsonArray ?: return "（无匹配图片）"
+        val sb = StringBuilder("图片搜索（${if (mode == "text_to_image") "以文搜图" else "以图搜图"}，${arr.size} 条；临时图片链接 7 天有效）：\n")
+        var n = 0
+        for (el in arr) {
+            if (n >= count.coerceIn(1, 50)) break
+            val o = el as? JsonObject ?: continue
+            val img = o["image"] as? JsonObject
+            fun imgField(k: String): String = img?.get(k)?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+            val title = o["title"]?.jsonPrimitive?.contentOrNull.orEmpty().trim()
+            val link = o["url"]?.jsonPrimitive?.contentOrNull.orEmpty().trim()
+            val desc = o["summary"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                .ifBlank { o["snippet"]?.jsonPrimitive?.contentOrNull.orEmpty() }
+            val pic = imgField("url").ifBlank { imgField("originurl") }
+            val alt = imgField("image_alt")
+            if (pic.isBlank() && title.isBlank() && link.isBlank()) continue
+            n++
+            sb.append(n).append(". ").append(title.ifBlank { alt }).append('\n')
+            if (pic.isNotBlank()) sb.append("   图片：").append(pic).append('\n')
+            if (alt.isNotBlank() && title.isNotBlank()) sb.append("   替代文字：").append(alt).append('\n')
+            if (link.isNotBlank()) sb.append("   来源：").append(link).append('\n')
+            if (desc.isNotBlank()) sb.append("   摘要：").append(unescapeMd(desc.replace(Regex("\\s+"), " ")).take(300)).append('\n')
+            sb.append('\n')
+        }
+        if (n == 0) return "（无匹配图片）"
+        CostLab.recordSearch(currentSid(), 1)
+        return sb.toString().trim() + "\n\n[Search API 文本/图片搜索同价：¥5 / 1000 次成功请求；仅 HTTP 200 且结果非空计费]"
     }
 
     /** 服务商抓取（DeepSeek /v1/tools/fetch），返回 Markdown/正文。 */
@@ -1121,6 +1213,24 @@ class Tools(@Volatile var cfg: Config, private val platform: Platform) {
         .replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
         .replace("&quot;", "\"").replace("&#39;", "'").replace("&#x27;", "'")
         .replace(Regex("\\s+"), " ").trim()
+
+    @Tool(
+        "DeepSeek 图片搜索（Search API，支持以文搜图与以图搜图，计费与文本搜索一致）。" +
+            "mode=text_to_image 时只需 query；mode=image_to_image 时传本地 image_path 或网络 image_url（二选一），" +
+            "可附 query 辅助描述，也可用 region={\"x_min\":0.1,\"y_min\":0.1,\"x_max\":0.9,\"y_max\":0.9} 只搜图片指定区域。" +
+            "返回图片临时链接（7 天有效）、来源页与文字摘要。本地图片 ≤32MiB，支持 JPEG/PNG/GIF/WebP。"
+    )
+    fun imageSearch(
+        @P(name = "mode", description = "text_to_image（以文搜图）或 image_to_image（以图搜图）", required = false) mode: String = "text_to_image",
+        @P(name = "query", description = "搜索词；以文搜图必填，以图搜图可选（辅助描述）", required = false) query: String = "",
+        @P(name = "image_path", description = "以图搜图的本地图片路径（与 image_url 二选一）", required = false) imagePath: String = "",
+        @P(name = "image_url", description = "以图搜图的图片 HTTP/HTTPS 地址（与 image_path 二选一）", required = false) imageUrl: String = "",
+        @P(name = "region", description = "可选区域相对坐标 JSON，如 {\"x_min\":0.1,\"y_min\":0.1,\"x_max\":0.9,\"y_max\":0.9}", required = false) region: String = "",
+        @P(name = "count", description = "返回条数 1–50，默认 10", required = false) count: Int = 10,
+        @P(name = "timeout_sec", description = "超时秒数，默认 30", required = false) timeoutSec: Int = 30,
+    ): String = runCatching {
+        imageSearchViaApi(mode.trim().lowercase(), query.trim(), imagePath.trim(), imageUrl.trim(), region.trim(), count, timeoutSec)
+    }.getOrElse { "ERROR: ${it.message}" }
 
     @Tool("搜索网页，返回标题/网址/摘要。编码时查技术文档/API、临时性快速查证可以直接用。同一查询已有结果后不要重复搜。")
     fun webSearch(

@@ -25,6 +25,8 @@ object CostLab {
         var summarySaved: Long = 0,
         var subCalls: Int = 0,
         var subTokens: Long = 0,
+        var searchCalls: Int = 0,
+        var searchCny: Double = 0.0,
         var lastAt: Long = 0,
     )
 
@@ -122,6 +124,18 @@ object CostLab {
 
     fun cny(sid: String): Double = bySid[sid]?.costCny ?: 0.0
 
+    /** DeepSeek Search API：文本/图片搜索同价，每 1000 次成功且非空请求 ¥5。 */
+    const val SEARCH_COST_PER_CALL: Double = 0.005
+    fun recordSearch(sid: String, calls: Int = 1) {
+        if (calls <= 0) return
+        val add = calls * SEARCH_COST_PER_CALL
+        listOf(bySid.computeIfAbsent(sid) { S() }, global).forEach {
+            it.searchCalls += calls
+            it.searchCny += add
+            it.costCny += add
+        }
+    }
+
     fun recordPrune(sid: String, tokens: Long) {
         if (tokens <= 0) return
         listOf(bySid.computeIfAbsent(sid) { S() }, global).forEach {
@@ -151,7 +165,7 @@ object CostLab {
             val g = global
             g.calls = 0; g.input = 0; g.output = 0; g.anchor = 0
             g.cost = 0.0; g.naiveCost = 0.0; g.costCny = 0.0; g.pruned = 0; g.summarySaved = 0
-            g.subCalls = 0; g.subTokens = 0; g.lastAt = 0
+            g.subCalls = 0; g.subTokens = 0; g.searchCalls = 0; g.searchCny = 0.0; g.lastAt = 0
         } else {
             bySid.remove(sid)
             lastPrefix.remove(sid)
@@ -191,6 +205,8 @@ object CostLab {
             put("summary_saved", s.summarySaved)
             put("sub_calls", global.subCalls)
             put("sub_tokens", global.subTokens)
+            put("search_calls", s.searchCalls)
+            put("search_cny", "%.6f".format(s.searchCny))
             put("cost_units", "%.1f".format(s.cost))
             put("naive_units", "%.1f".format(s.naiveCost))
             put("cost_cny", "%.6f".format(s.costCny))

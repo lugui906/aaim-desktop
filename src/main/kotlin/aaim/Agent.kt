@@ -1423,7 +1423,7 @@ class Agent(@Volatile var cfg: Config) {
     /** 只读工具之间可以并行；写文件/命令/GUI 等有副作用，保持顺序。 */
     private fun parallelToolSafe(name: String): Boolean = name in setOf(
         "read", "readFile", "glob", "grep", "listDir",
-        "fetchUrl", "webSearch", "listWindows", "activeWindow",
+        "fetchUrl", "webSearch", "imageSearch", "listWindows", "activeWindow",
         "planStatus", "recall", "costStats",
     )
 
