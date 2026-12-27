@@ -347,16 +347,18 @@ private fun importOldBackupsLocked() {
 
 /** 启动时一次性为所有历史会话（含归档）补任务完成标记，供心跳定位中断任务。 */
 private fun backfillTaskMarkersLocked() {
-    val files = (sessionsDir.listFiles { f -> f.isFile && f.name.endsWith(".json") }.orEmpty() +
-        archiveDir.listFiles { f -> f.isFile && f.name.endsWith(".json") }.orEmpty())
-        .mapNotNull { f -> readJsonObjectFile(f)?.let { f to it } }
+    val files = (sessionJsonFiles() + archiveJsonFiles()).mapNotNull { f -> readJsonObjectFile(f)?.let { f to it } }
     TaskMarker.backfill(files)
 }
 
+private fun sessionJsonFiles(): List<File> =
+    sessionsDir.listFiles()?.filter { it.isFile && it.name.endsWith(".json") } ?: emptyList()
+
+private fun archiveJsonFiles(): List<File> =
+    archiveDir.listFiles()?.filter { it.isFile && it.name.endsWith(".json") } ?: emptyList()
+
 fun allSessionFiles(): List<File> = synchronized(lock) {
-    (sessionsDir.listFiles { f -> f.isFile && f.name.endsWith(".json") }.orEmpty() +
-        archiveDir.listFiles { f -> f.isFile && f.name.endsWith(".json") }.orEmpty())
-        .sortedByDescending { it.lastModified() }
+    (sessionJsonFiles() + archiveJsonFiles()).sortedByDescending { it.lastModified() }
 }
 
 fun loadSessionFile(f: File): JsonObject? = synchronized(lock) { readJsonObjectFile(f) }

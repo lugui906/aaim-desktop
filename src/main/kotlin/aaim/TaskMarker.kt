@@ -30,8 +30,8 @@ object TaskMarker {
 
     /** 扫描历史会话，列出没有完成标记（可能被中断）的会话。 */
     fun interrupted(store: Store, limit: Int = 20): JsonArray {
-        val arr = buildJsonArray {
-            store.allSessionFiles().forEach { f ->
+        val items = ArrayList<JsonObject>()
+        store.allSessionFiles().forEach { f ->
                 val rec = store.loadSessionFile(f) ?: return@forEach
                 val st = stateOf(rec)
                 if (st == "done") return@forEach
@@ -41,7 +41,7 @@ object TaskMarker {
                     val o = m as? JsonObject ?: return@lastOrNull false
                     o["role"]?.jsonPrimitive?.contentOrNull == "assistant"
                 } as? JsonObject
-                add(buildJsonObject {
+                items.add(buildJsonObject {
                     put("id", rec["id"] ?: JsonPrimitive(f.name.removeSuffix(".json")))
                     put("title", rec["title"] ?: JsonPrimitive(""))
                     put("time", rec["time"] ?: JsonPrimitive(""))
@@ -53,10 +53,9 @@ object TaskMarker {
                     })
                     put("preview", (lastAssistant?.get("content")?.jsonPrimitive?.contentOrNull ?: "").take(140))
                 })
-                if (size >= limit.coerceIn(1, 100)) return@buildJsonArray
-            }
+                if (items.size >= limit.coerceIn(1, 100)) return@forEach
         }
-        return arr
+        return JsonArray(items)
     }
 
     /** 依据会话级标记或最后一条 assistant 正文判断状态。 */
