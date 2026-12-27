@@ -6,7 +6,7 @@
 | 入口 | `MainKt`, `UserService`, `aaim-tray.py` | 启动参数、systemd 服务接管、托盘 | `Server`, `Config` |
 | 传输 | `Server.kt` | Ktor HTTP/WS API、静态 Web 资源、历史草稿保存与恢复 | `Agent`, `Store`, `Heartbeat`, `Channels`, `Automation`, `Transcripts`, `CostLab` |
 | Agent 核心 | `Agent.kt` | 模型调用、工具循环、流式输出、历史重建、缓存前缀与 usage 统计 | `Tools`, `ContextCompress`, `HistoryThinner`, `Pricing`, `CostLab`, `TaskMarker`, `Config` |
-| 工具层 | `Tools.kt`, `ToolArgs.kt`, `Mcp.kt` | 工具声明/参数校验与执行、stdio MCP 客户端 | `Config`, `ContextCompress`, `TaskMarker`；**不得直接依赖 `Server`/`Agent`** |
+| 工具层 | `Tools.kt`, `ToolArgs.kt`, `Mcp.kt` | 工具声明/参数校验与执行、DeepSeek Search API（文本/图片搜索）、stdio MCP 客户端 | `Config`, `ContextCompress`, `TaskMarker`；**不得直接依赖 `Server`/`Agent`** |
 | 存储 | `Store.kt`, `Transcripts.kt` | 会话文件 + 索引、收藏、日程、草稿崩溃恢复、转录搜索 | 纯数据层；不依赖 HTTP / Agent |
 | 上下文 | `ContextCompress.kt`, `HistoryThinner.kt` | 发送侧工具输出落盘/预览、历史渐进精简、摘要 | 纯函数/数据；不发起模型请求 |
 | 定价 | `Pricing.kt`, `CostLab.kt` | 官方峰谷价、缓存命中计费、token/费用统计 | 纯计算；不依赖网络 |

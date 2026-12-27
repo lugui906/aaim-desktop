@@ -1,5 +1,11 @@
 # Aaim 更新日志
 
+## 1.4.74
+
+- **DeepSeek Search API 图片搜索**：新增 `imageSearch` 工具（默认开启），支持 `text_to_image`（以文搜图）与 `image_to_image`（以图搜图：本地 `image_path` ≤32MiB 转纯 Base64 或 `image_url`，可选辅助 `query` 与 `region` 相对坐标区域裁剪）。返回图片临时链接（7 天有效）、来源页、替代文字与摘要；仅 DeepSeek 接口生效。
+- **搜索计费统计**：文本/图片搜索按官方 ¥5 / 1000 次成功且非空请求计入 `CostLab`（`search_calls` / `search_cny`），成本面板同步显示；模型服务端工具执行的搜索不计费。
+- `webSearch` 显式带 `type=text` 并对接同一计费统计。
+
 ## 1.4.73
 
 - **再次修复无法切换语言（真正根因）**：`app.js` 的 `config` 是 `let` 词法全局，不是 `window.config`；`i18n.js` 此前只从 `window.config.ui_lang` 读语言，永远拿到 undefined，导致选完下拉框立即弹回中文。现改为优先读词法 `config.ui_lang`，并在 WebKitGTK 实机验证 zh/en/ja/fr/es 往返切换。

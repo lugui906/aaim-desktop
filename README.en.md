@@ -12,6 +12,7 @@ All configuration, history, and memory stay on your machine under `~/.aaim`; req
 |---|---|
 | Agent core | Tool loop, streaming, thinking, no fixed step cap, stop anytime |
 | Shell & files | `sh` / `parallelSh` with per-call `full_output=true` for unlimited output; `read`/`readFile` send complete content to the model with optional `offset`/`limit` |
+| Image search | DeepSeek Search API text-to-image / image-to-image with optional query and region crop, same price as text search |
 | Context & cost | Prefix-cache-friendly epoch thinning (`HistoryThinner`), official DeepSeek peak/off-peak pricing, CNY/USD display with configurable exchange rate |
 | Automation & heartbeat | Persistent jobs, OpenClaw-style heartbeat, `AIM_TASK_DONE` / `AIM_TASK_PENDING` markers to detect interrupted tasks via `/api/tasks/interrupted` |
 | Channels & MCP | Telegram / WeChat / Webhook / OS notifications, real stdio MCP client |

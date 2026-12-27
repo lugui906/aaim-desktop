@@ -4017,6 +4017,9 @@ async function refreshLabStats() {
                 ? `缓存命中     ${Number(d.input_cached || 0).toLocaleString()} / ${Number(d.input).toLocaleString()} token（${d.hit_rate || "0.0"}%）\n`
                 : "") +
             `成本单位     实际 ${d.cost_units} / 未优化 ${d.naive_units}\n` +
+            (Number(d.search_calls || 0) > 0
+                ? `搜索 API     ${d.search_calls} 次（¥${Number(d.search_cny || 0).toFixed(priceDecimals())}，文本/图片同价 ¥5/千次）\n`
+                : "") +
             `显示货币     ${costCurrency()}（1 USD = ${Number(d.usd_rate || usdRate())} CNY）\n` +
             (costCurrency() === "USD"
                 ? `美元估算     本次 ≈$${(Number(d.cost_cny || 0) / Number(d.usd_rate || usdRate())).toFixed(priceDecimals())}（≈¥${Number(d.cost_cny || 0).toFixed(priceDecimals())}）\n`

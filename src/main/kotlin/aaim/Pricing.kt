@@ -12,6 +12,7 @@ import java.util.Locale
  * 周末和中国法定节假日全天为空闲。
  *
  * 其它厂商仍是近似公开牌价，统一显示“≈¥”，不是财务账单。
+ * DeepSeek Search API（文本/图片搜索）按成功且非空请求计费：¥5 / 1000 次，见 CostLab.SEARCH_COST_PER_CALL。
  * 价格按 1M token 计，缓存命中价只对支持前缀缓存的模型生效（命中量是本地估算）。
  */
 object Pricing {
