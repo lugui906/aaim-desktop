@@ -1,5 +1,12 @@
 # Aaim 更新日志
 
+## 1.4.70
+
+- **任务完成标记协议（心跳可定位中断任务）**：每轮用户消息尾注入 `AIM_TASK_DONE` / `AIM_TASK_PENDING: <进度>` 约定（不改系统提示、不插额外消息）。新增 `/api/tasks/interrupted` 列出缺少完成标记的会话；启动时对所有已有会话（含归档）一次性回填标记；心跳默认提示词与 scratch 同步加入中断巡检。
+- **界面多语言**：设置 → 常用新增「界面语言」：中文 / English / 日本語 / Français / Español，配置键 `ui_lang`（默认 zh）；静态标签与用量胶囊随语言切换。
+- **版权与许可证声明**：新增 `NOTICE`（Copyright (C) 2026 TS Soft · BSSN AI编程社，GPL-3.0），README 与设置中心同步署名。
+- **GitHub 工程化**：贡献指南、模块边界、测试说明（`./gradlew selfTest`，18 项断言）、issue 模板、CI；中英双语文档。
+- `HistoryThinner` 改为「按纪元封存」（FULL → COMPACT → DROP，每 3 轮才切换一次），连续轮次旧前缀逐字不变，前缀缓存命中更稳。
 ## 1.4.69
 
 - **支持美元显示**：设置 → 成本控制新增「美元显示（USD）」开关与「汇率（1 USD = ? CNY，默认 7.2，可配 1–20）」。
