@@ -108,6 +108,7 @@ init {
         runCatching { migrateLegacyHistoryLocked() }
         runCatching { reconcileIndexLocked() }
         runCatching { importOldBackupsLocked() }
+        runCatching { backfillTaskMarkersLocked() }
     }
 }
 
@@ -342,6 +343,23 @@ private fun importOldBackupsLocked() {
     writeIndexLocked(JsonArray(indexList))
     runCatching { marker.writeText("1") }
 }
+
+
+/** 启动时一次性为所有历史会话（含归档）补任务完成标记，供心跳定位中断任务。 */
+private fun backfillTaskMarkersLocked() {
+    val files = (sessionsDir.listFiles { f -> f.isFile && f.name.endsWith(".json") }.orEmpty() +
+        archiveDir.listFiles { f -> f.isFile && f.name.endsWith(".json") }.orEmpty())
+        .mapNotNull { f -> readJsonObjectFile(f)?.let { f to it } }
+    TaskMarker.backfill(files)
+}
+
+fun allSessionFiles(): List<File> = synchronized(lock) {
+    (sessionsDir.listFiles { f -> f.isFile && f.name.endsWith(".json") }.orEmpty() +
+        archiveDir.listFiles { f -> f.isFile && f.name.endsWith(".json") }.orEmpty())
+        .sortedByDescending { it.lastModified() }
+}
+
+fun loadSessionFile(f: File): JsonObject? = synchronized(lock) { readJsonObjectFile(f) }
 
 /** 启动时对齐索引与会话文件：崩溃在「写会话」和「写索引」之间也能自愈。 */
 private fun reconcileIndexLocked() {

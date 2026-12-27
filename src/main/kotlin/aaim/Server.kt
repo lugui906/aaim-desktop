@@ -1148,6 +1148,15 @@ fun Application.module(agent: Agent, store: Store) {
         }
 
         // ---- 转录 / 搜索 ----
+        get("/api/tasks/interrupted") {
+            val limit = call.request.queryParameters["limit"]?.toIntOrNull() ?: 20
+            call.respond(buildJsonObject {
+                put("ok", true)
+                put("done_marker", TaskMarker.DONE)
+                put("pending_marker", TaskMarker.PENDING)
+                put("items", TaskMarker.interrupted(store, limit))
+            })
+        }
         get("/api/transcripts") {
             val limit = call.request.queryParameters["limit"]?.toIntOrNull() ?: 50
             call.respond(buildJsonObject { put("items", Transcripts.recent(limit)) })

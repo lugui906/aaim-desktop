@@ -698,7 +698,10 @@ class Agent(@Volatile var cfg: Config) {
             for ((idx, h) in histMsgs.withIndex()) {
                 when (h.role) {
                     "user" -> {
-                        val content = h.content
+                        // 任务完成标记协议附在本轮用户消息尾部：不改系统提示、不插额外消息、历史逐字不变。
+                        val content = if (idx == lastUser) {
+                            (h.content + "\n\n" + TaskMarker.contract()).trimStart()
+                        } else h.content
                         if (idx == lastUser && images.isNotEmpty()) {
                             val parts = ArrayList<Content>()
                             if (content.isNotBlank()) parts.add(TextContent.from(content))
