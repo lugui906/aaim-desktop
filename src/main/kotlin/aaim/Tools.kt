@@ -1190,7 +1190,7 @@ class Tools(@Volatile var cfg: Config, private val platform: Platform) {
         return sb.toString().trim() + "\n\n[Search API 文本/图片搜索同价：¥5 / 1000 次成功请求；仅 HTTP 200 且结果非空计费]"
     }
 
-    /** 服务商抓取    /** 服务商抓取（DeepSeek /v1/tools/fetch），返回 Markdown/正文。 */
+    /** 服务商抓取（DeepSeek /v1/tools/fetch），返回 Markdown/正文。 */
     private fun fetchViaApi(url: String, timeoutSec: Int): String? {
         if ((cfg.webApiBase.ifBlank { cfg.baseUrl }).isBlank() || providerKey().isBlank()) return null
         val body = buildJsonObject { put("url", url) }.toString()
