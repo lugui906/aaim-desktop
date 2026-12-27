@@ -211,6 +211,10 @@ object Automation {
         if (!legacyToken.isNullOrBlank()) tokens.add(legacyToken.trim())
         tokens.add("HEARTBEAT_OK")
         tokens.add("NO_REPLY")
+        // 防止模型把任务状态标记（或变形如 AAIM-TASK-DOWN）当成心跳公告发给用户。
+        tokens.add("AIM_TASK_DONE")
+        tokens.add("AIM_TASK_PENDING")
+        tokens.add("AAIM-TASK-DOWN")
         val t = raw.trim()
         if (tokens.any { it.equals(t, ignoreCase = true) }) return true to ""
         var out = raw
@@ -219,6 +223,7 @@ object Automation {
         out = out.replace(Regex("(?i)(?:\\r?\\n)+[ \\t]*(?:$alt)[ \\t]*$"), "")
         out = out.replace(Regex("(?i)^[ \\t]*(?:$alt)[ \\t]*[:：]?[ \\t]+"), "")
         out = out.replace(Regex("(?i)[ \\t]+(?:$alt)[ \\t]*$"), "")
+        out = out.replace(Regex("(?im)^[ \\t]*A+IM[-_ ]?TASK[-_ ]?(?:DONE|PENDING|DOWN|UP)\\b[^\\n]*\\n?"), "")
         if (out.trim().isEmpty()) return true to ""
         if (tokens.any { it.equals(out.trim(), ignoreCase = true) }) return true to ""
         return false to out.trimEnd()

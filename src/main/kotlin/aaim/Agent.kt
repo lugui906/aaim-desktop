@@ -699,7 +699,9 @@ class Agent(@Volatile var cfg: Config) {
                 when (h.role) {
                     "user" -> {
                         // 任务完成标记协议附在本轮用户消息尾部：不改系统提示、不插额外消息、历史逐字不变。
-                        val content = if (idx == lastUser) {
+                        // 自动化/心跳回合不注入任务完成标记，避免与 HEARTBEAT_OK / NO_REPLY 静默协议冲突。
+                        val isAutomation = AutomationContext.forTurn(turn.id) != null
+                        val content = if (idx == lastUser && !isAutomation) {
                             (h.content + "\n\n" + TaskMarker.contract()).trimStart()
                         } else h.content
                         if (idx == lastUser && images.isNotEmpty()) {
