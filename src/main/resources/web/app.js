@@ -259,7 +259,14 @@ function visualDoc(raw) {
     return raw + script;
 }
 
+// 任务状态标记只给心跳/历史用，不在界面上显示（避免「AIM_TASK_DONE」「AAIM-TASK-DOWN」露给用户）。
+function stripTaskMarkers(s) {
+    return String(s == null ? "" : s)
+        .replace(/^[ \t]*A+IM[-_ ]?TASK[-_ ]?(?:DONE|PENDING|DOWN|UP)\b[^\n]*(?:\r?\n)?/gim, "")
+        .replace(/(?:^|\n)[ \t]*AIM_TASK_(?:DONE|PENDING)[ \t]*$/gim, "");
+}
 function renderMarkdown(text) {
+    text = stripTaskMarkers(text);
     const math = [];
     const src = extractMath(String(text).replace(/\r/g, "").replace(/^\n+/, ""), math);
     const lines = src.split("\n");
@@ -1839,7 +1846,7 @@ function renderStream(el, segs, usage, done, opts) {
 }
 
 function updateMsg(el, raw, done = false) {
-    el.dataset.raw = raw;
+    el.dataset.raw = stripTaskMarkers(raw);
     const body = el.querySelector(".body");
     if (body) {
         body.innerHTML = renderMarkdown(raw);

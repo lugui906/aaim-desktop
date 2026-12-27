@@ -117,6 +117,7 @@ fun Application.module(agent: Agent, store: Store) {
                 put("cost_currency", agent.cfg.costCurrency)
                 put("usd_cny_rate", agent.cfg.usdCnyRate)
                 put("ui_lang", agent.cfg.uiLang)
+                put("ui_tool_preview_chars", agent.cfg.uiToolPreviewChars)
                 put("compact_old_reads", agent.cfg.compactOldReads)
                 put("compact_old_reads_chars", agent.cfg.compactOldReadsChars)
                 put("thin_old_tools", agent.cfg.thinOldTools)
@@ -842,6 +843,13 @@ fun Application.module(agent: Agent, store: Store) {
             })
             call.respond(buildJsonObject { put("ok", true); put("files", arr) })
         }
+        get("/api/turns") {
+            call.respond(buildJsonObject {
+                put("ok", true)
+                put("active", turnsBySid.size)
+                put("sids", JsonArray(turnsBySid.keys.map { JsonPrimitive(it) }))
+            })
+        }
         post("/api/stop") {
             // 只停调用方自己那个窗口的回合；body 里带 sid（sendBeacon 用 Blob 发 JSON）。
             val body = runCatching {
@@ -915,6 +923,7 @@ fun Application.module(agent: Agent, store: Store) {
                 "web_api_key", "think_level", "better_chat_enabled", "chat_mode", "tts_engine",
                 "req_log", "tool_out_chars", "strip_hist_thinking", "price_decimals",
                 "cost_currency", "usd_cny_rate", "ui_lang",
+                "ui_tool_preview_chars",
                 "compact_old_reads", "compact_old_reads_chars",
                 "thin_old_tools", "thin_full_turns", "thin_compact_turns",
             )

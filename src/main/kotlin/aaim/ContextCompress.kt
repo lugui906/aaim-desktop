@@ -737,8 +737,9 @@ object ContextCompress {
     }
 
     /** 界面/历史展示用的工具输出上限：长任务时避免 WebView 堆积几十万字符 DOM 节点而崩溃；完整原文落盘。 */
-    fun displayToolOutput(text: String, tool: String = "tool", maxChars: Int = 1800): String {
-        if (text.isEmpty() || text.length <= maxChars) return text
+    /** 界面/历史展示用工具输出：默认 maxChars=0 即显示完整结果（配置 ui_tool_preview_chars 可再限幅）。 */
+    fun displayToolOutput(text: String, tool: String = "tool", maxChars: Int = 0): String {
+        if (text.isEmpty() || maxChars <= 0 || text.length <= maxChars) return text
         val dir = java.io.File(System.getProperty("user.home"), ".aaim/tool-output").apply { mkdirs() }
         val safe = tool.replace(Regex("[^A-Za-z0-9_.-]"), "_").take(20)
         val f = java.io.File(dir, "ui-$safe-${System.currentTimeMillis()}-${(1000..9999).random()}.log")

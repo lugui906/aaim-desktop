@@ -87,8 +87,10 @@ object CoreTests {
         check(capped.startsWith("[完整输出：") && capped.contains(".log"), "超长工具输出应落盘并只回路径")
         val path = capped.removePrefix("[完整输出：").removeSuffix("]")
         check(File(path).readText() == big, "落盘文件应保留完整输出")
-        val ui = ContextCompress.displayToolOutput(big, "sh", 1800)
-        check(ui.length <= 2100 && ui.contains("完整 12000 字符"), "界面预览应截断并指向完整文件")
+        val uiFull = ContextCompress.displayToolOutput(big, "sh")
+        check(uiFull == big, "界面默认应显示完整工具结果")
+        val uiCap = ContextCompress.displayToolOutput(big, "sh", 1800)
+        check(uiCap.length <= 2100 && uiCap.contains("完整 12000 字符"), "配置限幅时应截断并指向完整文件")
     }
 
     private fun testSilenceTokens() {

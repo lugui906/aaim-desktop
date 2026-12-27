@@ -1206,7 +1206,7 @@ class Agent(@Volatile var cfg: Config) {
                                 put("aim_tool", buildJsonObject {
                                     put("id", uiId); put("tool", displayToolName(r.name())); put("input", displayToolInput(r.name(), argObjs[idx]))
                                     // 界面/历史只存有限预览，防止长任务把 WebView 撑爆；完整输出落盘，模型仍收到 forModel。
-                                    put("output", ContextCompress.displayToolOutput(out, r.name()))
+                                    put("output", ContextCompress.displayToolOutput(out, r.name(), cfg.uiToolPreviewChars))
                                     put("status", if (out.startsWith("ERROR")) "error" else "ok")
                                     put("ms", ms); put("hidden", hidden)
                                 })
@@ -1314,7 +1314,7 @@ class Agent(@Volatile var cfg: Config) {
                                 put("tool", displayToolName(r.name()))
                                 put("input", argObj)
                                 // 界面/历史只存有限预览，防止长任务把 WebView 撑爆；完整输出落盘，模型仍收到 forModel。
-                                put("output", ContextCompress.displayToolOutput(out, r.name()))
+                                put("output", ContextCompress.displayToolOutput(out, r.name(), cfg.uiToolPreviewChars))
                                 put("status", if (out.startsWith("ERROR")) "error" else "ok")
                                 put("ms", toolMs)
                                 put("hidden", hiddenTool)

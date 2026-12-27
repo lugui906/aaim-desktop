@@ -24,6 +24,9 @@ class Config(val path: String, @Volatile var root: JsonObject) {
         if (root["cost_currency"]?.jsonPrimitive?.contentOrNull?.trim()?.uppercase() == "USD") "USD" else "CNY"
     /** 美元显示汇率：1 USD = N CNY（默认 7.2，可配 1–20）。 */
     /** 界面语言：zh / en / ja / fr / es（默认中文）。 */
+    /** 界面工具结果字符上限：0 = 不限制（默认显示完整工具结果）。 */
+    val uiToolPreviewChars: Int get() =
+        (root["ui_tool_preview_chars"]?.jsonPrimitive?.intOrNull ?: 0).coerceIn(0, 200_000)
     val uiLang: String get() {
         val v = root["ui_lang"]?.jsonPrimitive?.contentOrNull?.trim()?.lowercase()
         return if (v in setOf("zh", "en", "ja", "fr", "es")) v!! else "zh"

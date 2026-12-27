@@ -1,5 +1,11 @@
 # Aaim 更新日志
 
+## 1.4.75
+
+- **完整多语言**：补齐 340 条界面文案（设置中心、帮助、侧栏、输入框、日程、记忆、通道、MCP 等）的中/英/日/法/西五语词典，295 处静态文本自动标注，消除「导航英文、正文中文」的半吊子状态。
+- **界面显示完整工具结果**：`displayToolOutput` 默认不截断（`ui_tool_preview_chars=0`，可配置限幅）；工具卡片展开即显示完整 stdout/stderr。
+- **任务标记不再露给用户**：前端渲染时过滤 `AIM_TASK_DONE` / `AIM_TASK_PENDING` / `AAIM-TASK-DOWN` 等标记行，历史与 `/api/tasks/interrupted` 仍保留用于心跳检测。
+- **安装前安全检查**：新增 `/api/turns` 查询活跃回合；`/home/l/.local/bin/aaim-safe-install.sh` 在安装前检查运行中的 Aaim 任务、发送 `/api/stop` 并等待草稿落盘。
 ## 1.4.74
 
 - **DeepSeek Search API 图片搜索**：新增 `imageSearch` 工具（默认开启），支持 `text_to_image`（以文搜图）与 `image_to_image`（以图搜图：本地 `image_path` ≤32MiB 转纯 Base64 或 `image_url`，可选辅助 `query` 与 `region` 相对坐标区域裁剪）。返回图片临时链接（7 天有效）、来源页、替代文字与摘要；仅 DeepSeek 接口生效。
