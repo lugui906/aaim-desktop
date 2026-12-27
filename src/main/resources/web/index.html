@@ -304,6 +304,14 @@
                 </nav>
                 <div id="settingsContent" class="settings-content">
                                         <section id="setTabCommon" role="tabpanel">
+                        <label class="lbl-spaced lbl" for="uiLang" data-i18n="ui_lang">界面语言</label>
+                        <select id="uiLang" class="settings-input" style="width:180px;">
+                            <option value="zh">中文</option>
+                            <option value="en">English</option>
+                            <option value="ja">日本語</option>
+                            <option value="fr">Français</option>
+                            <option value="es">Español</option>
+                        </select>
                         <h3 class="settings-section-title">一键跳转</h3>
                         <div class="settings-jumps">
                             <button type="button" class="settings-jump" data-jump="model">模型</button>
@@ -489,6 +497,7 @@
 
                     <label class="lbl-spaced lbl">本次会话统计</label>
 <div class="settings-hint settings-hint-sm muted">估算值，仅供对照，非服务商账单。</div>                    <pre id="labStats" class="log-view">发送一条消息查看统计。</pre>
+                    <div class="settings-hint settings-hint-sm muted" style="margin-top:14px;" data-i18n="footer.copyright">TS Soft · BSSN AI编程社 · GPL-3.0</div>
                     <button class="chip" id="labReset">重置统计</button>
                 </div>
 
@@ -964,6 +973,7 @@
     <div id="pluginMounts"></div>
 
     <script src="katex.min.js"></script>
+    <script src="i18n.js?v=20261227a"></script>
     <script src="app.js?v=20261222a"></script>
     <script src="android-ui.js?v=20261119e"></script>
     <script src="onboarding.js"></script>

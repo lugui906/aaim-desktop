@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 贡献指南 / Contributing
+    url: https://github.com/lugui906/aaim-desktop/blob/main/CONTRIBUTING.md
+    about: 开发环境、模块边界与版本控制说明

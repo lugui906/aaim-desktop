@@ -1189,7 +1189,7 @@ function usageHtml(s) {
         `<span class="usage-chip" title="${esc(tip)}" data-tip="${esc(tip)}">` +
         ic(icon) + `<b>${main}</b>` + (sub ? `<i>${sub}</i>` : "") + `</span>`;
     const chips = [];
-    if (s.ms) chips.push(chip("clock", fmtSec(s.ms), "", "用时 " + fmtSec(s.ms) + "（含工具执行与等待）"));
+    if (s.ms) chips.push(chip("clock", fmtSec(s.ms), "", t("usage.elapsed") + " " + fmtSec(s.ms)));
     if (s.ctx) {
         const lim = s.ctx_limit || s.ctx_window || 0;
         const pct = lim ? (s.ctx / lim * 100).toFixed(1) : "";
@@ -1221,7 +1221,7 @@ function usageHtml(s) {
         const cny = s.session_cny != null ? Number(s.session_cny)
             : s.turn_cny != null ? Number(s.turn_cny) : Number(s.cost);
         const val = "≈" + fmtCost(cny);
-        const tip = "本次对话估算 " + costBoth(cny) +
+        const tip = t("usage.cost") + " " + costBoth(cny) +
             (s.turn_cny != null ? "；本轮 " + costBoth(s.turn_cny) : "") +
             "；汇率 1 USD = " + usdRate() + " CNY；按 DeepSeek 官方价与真实缓存命中计算";
         chips.push(chip("chart", val, "", tip));
@@ -3657,7 +3657,7 @@ function persistConfig() {
         "costlab_budget", "costlab_idle", "costlab_sub_budget", "costlab_reconstruct_tokens",
         "costlab_compress_tokens", "costlab_compress_target_tokens",
         "linux_virtual_desktop", "better_chat_enabled", "chat_mode", "tts_engine", "balance_stop", "max_tokens", "price_decimals",
-        "cost_currency", "usd_cny_rate",
+        "cost_currency", "usd_cny_rate", "ui_lang",
     ];
     const body = {};
     keys.forEach(k => { if (config[k] !== undefined) body[k] = config[k]; });
@@ -3894,6 +3894,17 @@ if (usdRateEl) usdRateEl.addEventListener("change", () => {
     try { renderMsgList(); } catch (e) { }
     toast("汇率：1 USD = " + r + " CNY");
 });
+const uiLangEl = document.getElementById("uiLang");
+if (uiLangEl) {
+    uiLangEl.value = (typeof uiLang === "function") ? uiLang() : "zh";
+    uiLangEl.addEventListener("change", () => {
+        config.ui_lang = uiLangEl.value;
+        persistConfig();
+        try { applyI18n(); } catch (e) { }
+        try { refreshLabStats(); } catch (e) { }
+        toast("界面语言 / Language: " + uiLangEl.value);
+    });
+}
 const priceDecimalsEl = document.getElementById("priceDecimals");
 if (priceDecimalsEl) priceDecimalsEl.addEventListener("change", () => {
     let d = parseInt(priceDecimalsEl.value, 10);

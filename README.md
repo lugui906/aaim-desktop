@@ -1,4 +1,4 @@
-# Aaim
+# Aaim · [中文](README.md) | [English](README.en.md)
 
 **Aaim 是一个本地运行的桌面 AI Agent。** 它把大模型的工具调用能力接到你的电脑上：执行命令、读写文件、抓取网页、生成 Office 文档、观察并操作屏幕，也可以通过插件、MCP、技能和自动化任务扩展能力。
 
@@ -410,3 +410,7 @@ npm 包是桌面版的安装器 / 启动器：Linux 解包随包 `.deb`，Window
 ## 许可证
 
 [GPL-3.0-or-later](LICENSE)。随包第三方组件见 `installer/License.txt`。
+
+---
+
+Copyright (C) 2026 **TS Soft · BSSN AI编程社** · 以 [GPL-3.0](LICENSE) 发布 · 详见 [NOTICE](NOTICE)。

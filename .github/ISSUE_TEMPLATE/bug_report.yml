@@ -1,0 +1,41 @@
+name: Bug 报告 / Bug report
+description: 报告可复现的问题 / Report a reproducible problem
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请附版本、系统与可复现步骤；不要粘贴 API Key 或私有对话。
+        Include version, OS and reproduction steps. Never paste API keys or private chats.
+  - type: input
+    id: version
+    attributes:
+      label: 版本 / Version
+      placeholder: "1.4.69 / android 1.0.93"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 平台 / Platform
+      options: [Linux, Windows, Android, Web GUI, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: 复现步骤 / Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望与实际 / Expected vs actual
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志（脱敏）/ Logs (redacted)
+      render: shell

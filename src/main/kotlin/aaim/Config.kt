@@ -23,6 +23,11 @@ class Config(val path: String, @Volatile var root: JsonObject) {
     val costCurrency: String get() =
         if (root["cost_currency"]?.jsonPrimitive?.contentOrNull?.trim()?.uppercase() == "USD") "USD" else "CNY"
     /** 美元显示汇率：1 USD = N CNY（默认 7.2，可配 1–20）。 */
+    /** 界面语言：zh / en / ja / fr / es（默认中文）。 */
+    val uiLang: String get() {
+        val v = root["ui_lang"]?.jsonPrimitive?.contentOrNull?.trim()?.lowercase()
+        return if (v in setOf("zh", "en", "ja", "fr", "es")) v!! else "zh"
+    }
     val usdCnyRate: Double get() {
         val v = root["usd_cny_rate"]?.jsonPrimitive?.doubleOrNull
             ?: root["usd_cny_rate"]?.jsonPrimitive?.contentOrNull?.toDoubleOrNull() ?: 7.2
@@ -153,6 +158,7 @@ class Config(val path: String, @Volatile var root: JsonObject) {
                 "thin_compact_turns" to JsonPrimitive(5),
                 "cost_currency" to JsonPrimitive("CNY"),
                 "usd_cny_rate" to JsonPrimitive(7.2),
+                "ui_lang" to JsonPrimitive("zh"),
             )
             val update = LinkedHashMap<String, JsonElement>()
             val schema = cfg.root["config_version"]?.jsonPrimitive?.intOrNull ?: 1
