@@ -161,7 +161,15 @@ window.applyI18n = function () {
   document.querySelectorAll("[data-i18n]").forEach(function (el) {
     var k = el.getAttribute("data-i18n");
     var v = dict[k] != null ? dict[k] : zh[k];
-    if (v != null) el.textContent = v;
+    if (v == null) return;
+    // 只替换直接文本节点，绝不清空子元素（input / switch-track / svg 等滑块结构必须保留）。
+    if (el.children && el.children.length) {
+      Array.prototype.slice.call(el.childNodes).forEach(function (n) {
+        if (n.nodeType === 3 && n.nodeValue && n.nodeValue.trim()) n.nodeValue = v;
+      });
+    } else {
+      el.textContent = v;
+    }
   });
   document.querySelectorAll("[data-i18n-ph]").forEach(function (el) {
     var k = el.getAttribute("data-i18n-ph");
