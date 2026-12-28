@@ -24,7 +24,7 @@ All configuration, history, and memory stay on your machine under `~/.aaim`; req
 3. Run `aaim --install-service` on Linux to enable the background systemd service (`aaim.service`, port 8731).
 
 ## Documentation
-- [Contributing](CONTRIBUTING.en.md) · [中文](CONTRIBUTING.md)
+- [Tool map](docs/TOOL-MAP.md) · [Contributing](CONTRIBUTING.en.md) · [中文](CONTRIBUTING.md)
 - [Module boundaries](docs/ARCHITECTURE.en.md) · [中文](docs/ARCHITECTURE.md)
 - [Testing](docs/TESTING.en.md) · [中文](docs/TESTING.md)
 - [Plugin UI](docs/PLUGIN-UI.md) · [Scenarios](docs/SCENARIOS.md)
