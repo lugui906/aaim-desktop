@@ -77,7 +77,7 @@ class Tools(@Volatile var cfg: Config, private val platform: Platform) {
         "enableGuiTools", "disableGuiTools",
         "listTools", "enableTool", "disableTool",
         "automationAdd", "automationList", "automationRuns", "automationRemove",
-        "heartbeatSet", "heartbeatStatus",
+        "heartbeatSet", "heartbeatStatus", "heartbeatNote",
         "transcriptSearch", "mcpRefresh", "mcpList",
         "conversationList", "conversationSummary", "conversationSend", "conversationCreate",
         "systemNotify", "automationSelf",
@@ -1991,6 +1991,36 @@ class Tools(@Volatile var cfg: Config, private val platform: Platform) {
     fun automationRemove(@P(name = "id") id: Long): String =
         if (Automation.removeJob(id)) "已删除自动化任务 #$id" else "ERROR: 没有这个任务"
 
+    /** 把一条留言/待办追加到心跳 scratch（revision 冲突自动重试）。 */
+    private fun appendHeartbeatNote(text: String, due: String): String {
+        val body = text.trim().take(4000)
+        if (body.isBlank()) return "ERROR: note 不能为空"
+        val line = if (due.isBlank()) "- $body" else "- [$due] $body"
+        var lastErr = ""
+        repeat(3) {
+            val st = Heartbeat.status()
+            if (st["exists"]?.jsonPrimitive?.booleanOrNull == false) return "ERROR: 心跳任务不存在（删除后不会自动重建）"
+            val rev = st["scratch_revision"]?.jsonPrimitive?.intOrNull ?: 0
+            val cur = st["scratch"]?.takeIf { it !is JsonNull }?.jsonPrimitive?.contentOrNull.orEmpty()
+            val next = if (cur.isBlank()) line else cur.trimEnd() + "\n" + line
+            val saved = Heartbeat.save(buildJsonObject {
+                put("scratch", JsonPrimitive(next))
+                put("scratch_revision", JsonPrimitive(rev))
+            })
+            if (Heartbeat.lastError.isBlank()) {
+                return "已给心跳留言（scratch rev ${saved["scratch_revision"]}）：$line\n下次心跳运行时会读取并处理；修改心跳配置用 heartbeatSet。"
+            }
+            lastErr = Heartbeat.lastError
+        }
+        return "ERROR: $lastErr"
+    }
+
+    @Tool("（心跳）给心跳留言/布置未来任务：追加一条到心跳 scratch（不覆盖已有留言/scratch）。due 可填 '明天早上' 或 '2026-12-31 08:00' 等时间提示，心跳下次运行会读取并执行，例如『明天早上记得帮我检查磁盘空间』。修改心跳配置（开关/间隔/提示词/活跃时段等）请用 heartbeatSet。")
+    fun heartbeatNote(
+        @P(name = "note", description = "要告诉心跳或让它记得做的事") note: String,
+        @P(name = "due", description = "可选时间提示，如 明天早上 / 2026-12-31 08:00", required = false) due: String = "",
+    ): String = appendHeartbeatNote(note, due)
+
     @Tool(
         "（心跳）调整 OpenClaw 风格心跳任务（心跳巡检）：只传要改的字段，未传的保持不变。" +
             "可开关 enabled、调间隔 intervalSec（秒，>=30）、改任务 message prompt、投递 deliver（telegram/webhook/wechat/wecom/system/none/default 或逗号列表）、" +
@@ -2021,7 +2051,13 @@ class Tools(@Volatile var cfg: Config, private val platform: Platform) {
         @P(name = "pacingMax") pacingMax: String = "",
         @P(name = "clearPacing") clearPacing: Boolean? = null,
         @P(name = "runNow") runNow: Boolean = false,
+        @P(name = "note", description = "可选：追加一条留言给心跳（不覆盖已有 scratch），等价于 heartbeatNote(note)", required = false) note: String = "",
+        @P(name = "noteDue", description = "可选：留言时间提示，如 明天早上 / 2026-12-31 08:00", required = false) noteDue: String = "",
     ): String {
+        if (note.isNotBlank()) {
+            val nr = appendHeartbeatNote(note, noteDue)
+            if (nr.startsWith("ERROR")) return nr
+        }
         val patch = LinkedHashMap<String, JsonElement>()
         enabled?.let { patch["enabled"] = JsonPrimitive(it) }
         intervalSec?.let { patch["interval_sec"] = JsonPrimitive(it) }
@@ -2077,10 +2113,7 @@ class Tools(@Volatile var cfg: Config, private val platform: Platform) {
             .append("；session=").append(st["session"]?.jsonPrimitive?.contentOrNull.orEmpty()).append('\n')
         val scratch = st["scratch"]?.takeIf { it !is JsonNull }?.jsonPrimitive?.contentOrNull
         sb.append("scratch rev=").append(st["scratch_revision"]?.jsonPrimitive?.contentOrNull ?: "0").append("：")
-            .append(
-                if (scratch == null) "（未设置）"
-                else scratch.take(260).replace("\n", "\\n") + if (scratch.length > 260) "…（共 ${scratch.length} 字）" else ""
-            ).append('\n')
+            .append(if (scratch == null) "（未设置）" else scratch).append('\n')
         sb.append("skipIfScratchEmpty=").append(st["skip_if_scratch_empty"]?.jsonPrimitive?.booleanOrNull == true)
             .append("；idleOnly=").append(st["idle_only"]?.jsonPrimitive?.booleanOrNull == true)
         val ah = st["active_hours"]
@@ -2091,7 +2124,7 @@ class Tools(@Volatile var cfg: Config, private val platform: Platform) {
         val lo = st["last_outcome"]
         if (lo is JsonObject) {
             sb.append("上次结果：").append(lo["outcome"]?.jsonPrimitive?.contentOrNull.orEmpty())
-                .append(" · ").append((lo["summary"]?.jsonPrimitive?.contentOrNull.orEmpty()).take(160)).append('\n')
+                .append(" · ").append(lo["summary"]?.jsonPrimitive?.contentOrNull.orEmpty()).append('\n')
         }
         val lr = st["last_run"]
         if (lr is JsonObject) {

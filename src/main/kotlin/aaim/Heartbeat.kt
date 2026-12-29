@@ -34,7 +34,7 @@ object Heartbeat {
 
     /** 直接照抄 OpenClaw default-proactive-job 的默认提示词。 */
     const val DEFAULT_PROACTIVE_PROMPT: String =
-        "Review your automation scratch checklist and relevant session context. Do not infer or repeat old tasks from prior conversations. Check /api/tasks/interrupted (or recent sessions for missing AIM_TASK_DONE / AIM_TASK_PENDING markers) for interrupted tasks and report them concisely. Take useful action only when needed. Use NO_REPLY when there is nothing to tell the user."
+        "Review your automation scratch checklist and relevant session context. Do not infer or repeat old tasks from prior conversations. Check /api/tasks/interrupted (or recent sessions for missing AIM_TASK_DONE / AIM_TASK_PENDING markers) for interrupted tasks and report them concisely. Also execute any dated notes or reminders left in the scratch checklist when due, and report/record the result. Take useful action only when needed. Use NO_REPLY or HEARTBEAT_OK when there is nothing to tell the user."
 
     const val DEFAULT_INTERVAL_SEC: Long = 1800L
     private const val MAX_SCRATCH_CHARS = 262_144

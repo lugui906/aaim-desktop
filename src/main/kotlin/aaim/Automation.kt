@@ -359,12 +359,13 @@ object Automation {
             val completion = if (ok) "succeeded" else "failed"
             val outcomeName = ctx?.outcome ?: ""
             val outcomeSummary = ctx?.outcomeSummary ?: ""
-            val summary = when {
+            val fullSummary = when {
                 silent -> "NO_REPLY"
-                !ok -> lastErr.take(1000)
-                outcomeName in setOf("progress", "done", "blocked", "needs_attention") && outcomeSummary.isNotBlank() -> outcomeSummary.take(1000)
-                else -> answer.take(1000)
+                !ok -> lastErr
+                outcomeName in setOf("progress", "done", "blocked", "needs_attention") && outcomeSummary.isNotBlank() -> outcomeSummary
+                else -> answer
             }
+            val summary = fullSummary.take(4000)
             tr.finish(status, summary = summary, extra = buildJsonObject {
                 extra.forEach { (k, v) -> put(k, v) }
                 put("attempts", attempts)
@@ -384,13 +385,13 @@ object Automation {
                 put("status", status)
                 put("completionStatus", completion)
                 put("attempts", attempts)
-                put("answer", answer.take(4000))
-                put("summary", summary)
-                put("error", lastErr.take(1000))
+                put("answer", answer.take(200_000))
+                put("summary", fullSummary.take(200_000))
+                put("error", lastErr.take(4000))
                 put("silent", silent)
                 if (outcomeName.isNotBlank()) {
                     put("outcome", outcomeName)
-                    put("outcomeSummary", outcomeSummary.take(2000))
+                    put("outcomeSummary", outcomeSummary.take(200_000))
                 }
                 if (deliverySuppressedReason.isNotBlank()) put("deliverySuppressedReason", deliverySuppressedReason)
                 put("transcript", tr.id)
@@ -608,10 +609,10 @@ object Automation {
             put("ts", now); put("time", tsFmt.format(Date(now)))
             put("status", outcome.status); put("ok", outcome.ok)
             put("completionStatus", outcome.completionStatus)
-            put("outcome", ctx.outcome ?: ""); put("outcomeSummary", ctx.outcomeSummary.take(2000))
+            put("outcome", ctx.outcome ?: ""); put("outcomeSummary", ctx.outcomeSummary.take(4000))
             put("silent", outcome.silent)
             put("attempts", outcome.attempts); put("ms", outcome.ms)
-            put("summary", summaryForRun.take(500))
+            put("summary", summaryForRun.take(4000))
             put("transcript", outcome.transcriptId)
             if (outcome.deliverySuppressedReason.isNotBlank()) put("deliverySuppressedReason", outcome.deliverySuppressedReason)
         }
