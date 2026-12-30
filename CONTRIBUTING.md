@@ -1,6 +1,6 @@
 # 贡献指南（中文 | [English](CONTRIBUTING.en.md)）
 
-感谢参与 Aaim！ Copyright (C) 2026 TS Soft · BSSN AI编程社，项目以 GPL-3.0 发布。
+感谢参与 Aaim！ Copyright (C) 2027 TS Soft · BSSN AI编程社，项目以 GPL-3.0 发布。
 
 ## 行为准则
 - 尊重其他贡献者，聚焦可复现的事实与最小改动。

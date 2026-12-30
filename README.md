@@ -414,4 +414,4 @@ npm 包是桌面版的安装器 / 启动器：Linux 解包随包 `.deb`，Window
 
 ---
 
-Copyright (C) 2026 **TS Soft · BSSN AI编程社** · 以 [GPL-3.0](LICENSE) 发布 · 详见 [NOTICE](NOTICE)。
+Copyright (C) 2027 **TS Soft · BSSN AI编程社** · 以 [GPL-3.0](LICENSE) 发布 · 详见 [NOTICE](NOTICE)。

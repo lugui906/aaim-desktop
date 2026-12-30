@@ -1,5 +1,5 @@
 /* Aaim 多语言界面：中文 / English / 日本語 / Français / Español
- * Copyright (C) 2026 TS Soft · BSSN AI编程社 · GPL-3.0
+ * Copyright (C) 2027 TS Soft · BSSN AI编程社 · GPL-3.0
  * 默认中文；通过 config.ui_lang 切换，静态文本按中文原值反查替换，动态文本用 t(key)。
  */
 window.AAIM_I18N = {

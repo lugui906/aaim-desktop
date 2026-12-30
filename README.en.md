@@ -33,5 +33,5 @@ All configuration, history, and memory stay on your machine under `~/.aaim`; req
 `~/.aaim/` contains `config.json`, `history/{index.json,sessions,archive}`, `tool-output/`, `drafts/`, `transcripts/`, `automation/`. Nothing is uploaded except requests to your chosen model API and optional channel webhooks.
 
 ## License & copyright
-Copyright (C) 2026 **TS Soft · BSSN AI Programming Club**.
+Copyright (C) 2027 **TS Soft · BSSN AI Programming Club**.
 Licensed under [GNU GPL v3.0](LICENSE) (GPL-3.0-only). See [`NOTICE`](NOTICE).

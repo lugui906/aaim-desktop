@@ -1,6 +1,6 @@
 # Contributing (English | [中文](CONTRIBUTING.md))
 
-Thanks for contributing to Aaim! Copyright (C) 2026 TS Soft · BSSN AI Programming Club. Licensed under GPL-3.0.
+Thanks for contributing to Aaim! Copyright (C) 2027 TS Soft · BSSN AI Programming Club. Licensed under GPL-3.0.
 
 ## Code of conduct
 - Be respectful; focus on reproducible facts and minimal diffs.
