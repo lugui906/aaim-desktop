@@ -4813,20 +4813,42 @@ function fillService(svc) {
 }
 
 function renderAutoRuns(runs) {
+    window._autoRuns = runs || [];
     const box = document.getElementById("autoRuns"); if (!box) return;
     box.innerHTML = "";
     if (!runs.length) { box.innerHTML = '<div class="empty">暂无运行记录</div>'; return; }
-    runs.forEach(r => {
-        const row = document.createElement("div"); row.className = "model-item";
-        const n = document.createElement("span"); n.className = "n";
+    runs.forEach((r, i) => {
+        const row = document.createElement("div"); row.className = "model-item auto-run-row";
+        const n = document.createElement("span"); n.className = "n"; n.style.flex = "1"; n.style.minWidth = "0";
         const st = r.status || "";
-        const body = (st === "error" ? (r.error || "") : (r.answer || (st === "silent" ? "(静默)" : ""))) || "";
+        const body = (st === "error" ? (r.error || "") : (r.answer || r.outcomeSummary || r.summary || (st === "silent" ? "(静默)" : ""))) || "";
         const kind = r.kind === "heartbeat" ? "心跳" : (r.kind === "telegram" ? "Telegram" : "自动化");
-        n.innerHTML = `<b>${esc(r.title || kind)}</b> <span class="muted">${esc(kind)} · ${esc(st)} · ${esc(r.time || "")} · ${esc(String(r.ms || 0))}ms</span>` +
-            `<span class="muted" style="display:block;font-size:11px;">${esc(String(body).slice(0, 180))}</span>`;
+        const canRun = st !== "silent" && st !== "error" && String(body).trim().length > 0 && String(body).trim() !== "(静默)";
+        n.innerHTML = `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">` +
+            `<span style="flex:1;min-width:120px;"><b>${esc(r.title || kind)}</b> <span class="muted">${esc(kind)} · ${esc(st)} · ${esc(r.time || "")} · ${esc(String(r.ms || 0))}ms</span></span>` +
+            (canRun ? `<button type="button" class="chip auto-run-exec" data-run-idx="${i}">${esc(t("auto.exec"))}</button>` : "") +
+            `</div>` +
+            (body ? `<details class="auto-run-details" style="margin-top:4px;"><summary class="muted" style="cursor:pointer;font-size:11px;">${esc(t("auto.viewFull"))}</summary>` +
+                `<pre class="log-view auto-run-full" style="white-space:pre-wrap;max-height:360px;overflow:auto;margin-top:4px;">${esc(String(body))}</pre></details>` : "");
         row.appendChild(n); box.appendChild(row);
     });
 }
+
+// 点击「立即执行」：把心跳/自动化给出的完整结果作为新对话任务，直接用 Agent 模式跑起来。
+document.addEventListener("click", (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest(".auto-run-exec") : null;
+    if (!btn) return;
+    const idx = Number(btn.dataset.runIdx || -1);
+    const r = (window._autoRuns || [])[idx];
+    if (!r) return;
+    const st = r.status || "";
+    const body = (st === "error" ? (r.error || "") : (r.answer || r.outcomeSummary || r.summary || "")) || "";
+    if (!String(body).trim()) { toast("没有可执行的结果"); return; }
+    const prompt = "以下是心跳/自动化巡检给出的结果与待办，请立即逐项开始执行其中需要处理的事项（需要用户确认的操作先说明，完成后汇报结果）：\n\n" + String(body).trim();
+    try { closeSettings(); } catch (err) { }
+    try { newChat(); } catch (err) { }
+    send({ reuse: prompt, forceAgent: true }).catch(() => { });
+});
 
 document.addEventListener("click", async (e) => {
     const t = e.target;

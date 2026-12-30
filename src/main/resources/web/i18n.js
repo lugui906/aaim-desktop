@@ -26,6 +26,7 @@ window.AAIM_I18N = {
     "heartbeat.off": "心跳已关闭", "heartbeat.saved": "心跳设置已保存",
     "notice.retry": "网络或服务暂时不可用",
     "footer.copyright": "TS Soft · BSSN AI编程社 · GPL-3.0",
+    "auto.exec": "立即执行", "auto.viewFull": "查看完整结果",
   },
   "en": {
     "ui_lang": "Interface language",
@@ -50,6 +51,7 @@ window.AAIM_I18N = {
     "heartbeat.off": "Heartbeat disabled", "heartbeat.saved": "Heartbeat settings saved",
     "notice.retry": "Network or service temporarily unavailable",
     "footer.copyright": "TS Soft · BSSN AI Programming Club · GPL-3.0",
+    "auto.exec": "Run now", "auto.viewFull": "View full result",
   },
   "ja": {
     "ui_lang": "表示言語",
@@ -74,6 +76,7 @@ window.AAIM_I18N = {
     "heartbeat.off": "ハートビートを無効にしました", "heartbeat.saved": "ハートビート設定を保存しました",
     "notice.retry": "ネットワークまたはサービスが一時的に利用できません",
     "footer.copyright": "TS Soft · BSSN AI Programming Club · GPL-3.0",
+    "auto.exec": "今すぐ実行", "auto.viewFull": "結果をすべて表示",
   },
   "fr": {
     "ui_lang": "Langue de l’interface",
@@ -98,6 +101,7 @@ window.AAIM_I18N = {
     "heartbeat.off": "Battement désactivé", "heartbeat.saved": "Paramètres enregistrés",
     "notice.retry": "Réseau ou service temporairement indisponible",
     "footer.copyright": "TS Soft · BSSN AI Programming Club · GPL-3.0",
+    "auto.exec": "Exécuter maintenant", "auto.viewFull": "Voir le résultat complet",
   },
   "es": {
     "ui_lang": "Idioma de la interfaz",
@@ -122,6 +126,7 @@ window.AAIM_I18N = {
     "heartbeat.off": "Latido desactivado", "heartbeat.saved": "Ajustes guardados",
     "notice.retry": "Red o servicio temporalmente no disponible",
     "footer.copyright": "TS Soft · BSSN AI Programming Club · GPL-3.0",
+    "auto.exec": "Ejecutar ahora", "auto.viewFull": "Ver resultado completo",
   },
 };
 

@@ -1,5 +1,10 @@
 # Aaim 更新日志
 
+## 1.4.78
+
+- **完整查看自动化/心跳结果**：运行记录不再截断（answer/summary/outcomeSummary 最长 200K 字符）；设置中心「最近自动化运行」每条结果可展开「查看完整结果」，完整正文在滚动区显示。
+- **点击立即执行心跳任务**：每条非静默/非错误的心跳或自动化结果带「立即执行」按钮，点击后新建对话并以 Agent 模式（forceAgent）立即执行该结果中的待办事项。
+- **Agent 给心跳留言/改配置**：新增 `heartbeatNote(note, due)` 工具（追加到心跳 scratch，不覆盖已有留言，revision 冲突自动重试）；`heartbeatSet` 也支持 `note` / `noteDue` 追加留言。`heartbeatStatus` 不再截断 scratch 与上次结果。心跳默认提示词同步说明会执行 scratch 中到期的留言；线上心跳 scratch 已加入该说明。
 ## 1.4.77
 
 - **修复设置中心开关滑块消失**：i18n 标注此前落在了 `<label class="setting-switch">` 容器上，`applyI18n` 用 `textContent` 替换时把内部的 checkbox 与 switch-track 一起清空；现改为标注到纯文本子元素，并在 `applyI18n` 中只替换直接文本节点，绝不清空子元素。已做 zh/en/ja/fr/es 往返验证（20 个开关全部保留）。
