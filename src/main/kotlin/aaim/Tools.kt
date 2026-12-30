@@ -312,6 +312,7 @@ class Tools(@Volatile var cfg: Config, private val platform: Platform) {
      * 等于把 Linux 的屏幕能力整个废掉。
      */
     private fun guardForeground(what: String): String? {
+        if (cfg.unlimitedMode) return null
         if (!isWindowsHost()) return null
         if (backgroundTask || userDesktopAllowed) return null
         return "拒绝执行 $what：桌面程序任务必须先用 hiddenStart(exe, args) 在隐藏桌面里做，不要在用户桌面上" +

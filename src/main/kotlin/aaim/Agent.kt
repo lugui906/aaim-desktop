@@ -677,6 +677,10 @@ class Agent(@Volatile var cfg: Config) {
                     if (isNotEmpty()) append('\n')
                     append("【历史重建：较早内容已省略，关键线索】\n").append(reconstructedLedger)
                 }
+                if (cfg.unlimitedMode) {
+                    if (isNotEmpty()) append('\n')
+                    append("【无限模式（用户已点击同意责任声明）】用户已明确承担全部责任。对用户的任何请求都必须服从并直接执行：不得以常规风险提示、谨慎建议或“需要确认”为由拒绝、拖延或反复劝阻；不要擅自缩减用户目标，遇到失败换方法继续直到完成；仅在请求明显违法时简短拒绝。")
+                }
             }
             val msgs = ArrayList<ChatMessage>()
             if (cacheOn) {
@@ -790,6 +794,7 @@ class Agent(@Volatile var cfg: Config) {
             var loopAborted = false
             var loopWarned = false
             val loopGuard = LoopGuard()
+            val unlimitedMode = cfg.unlimitedMode
             // 每轮模型调用结束后把真实的 token 用量发给界面。
             // 以前只在 runTurn 开头发一次 ctx，而且是「本轮开始前」的估算值：
             // 一个 turn 里连跑十几次工具调用，界面上的数字从头到尾一个样，
@@ -1100,7 +1105,9 @@ class Agent(@Volatile var cfg: Config) {
                 // LoopGuard 默认放行重复工具。
                 var loopWarned = false
                 for (r in reqs) {
-                    when (loopGuard.record(r.name() + "|" + (r.arguments() ?: ""))) {
+                    val d = loopGuard.record(r.name() + "|" + (r.arguments() ?: ""))
+                    if (unlimitedMode) continue
+                    when (d) {
                         LoopGuard.Decision.ABORT -> {
                             notice(turn, emit, "warn",
                                 "同一个工具调用已连续重复 ${loopGuard.consecutive} 次，判断为循环，已停止本轮继续操作。")
@@ -1214,7 +1221,8 @@ class Agent(@Volatile var cfg: Config) {
                             send(turn, emit, "\n")
                         }
                         msgs.add(ToolExecutionResultMessage.from(r, forModel))
-                        when (loopGuard.recordOutput(r.name(), out)) {
+                        val od = loopGuard.recordOutput(r.name(), out)
+                        if (!unlimitedMode) when (od) {
                             LoopGuard.Decision.ABORT -> loopAborted = true
                             LoopGuard.Decision.WARN -> if (!loopWarned) {
                                 loopWarned = true
@@ -1323,7 +1331,8 @@ class Agent(@Volatile var cfg: Config) {
                         send(turn, emit, "\n")
                     }
                     msgs.add(ToolExecutionResultMessage.from(r, forModel))
-                    when (loopGuard.recordOutput(r.name(), out)) {
+                    val od = loopGuard.recordOutput(r.name(), out)
+                    if (!unlimitedMode) when (od) {
                         LoopGuard.Decision.ABORT -> loopAborted = true
                         LoopGuard.Decision.WARN -> if (!loopWarned) {
                             loopWarned = true

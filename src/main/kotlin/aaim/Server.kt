@@ -117,6 +117,8 @@ fun Application.module(agent: Agent, store: Store) {
                 put("cost_currency", agent.cfg.costCurrency)
                 put("usd_cny_rate", agent.cfg.usdCnyRate)
                 put("ui_lang", agent.cfg.uiLang)
+                put("unlimited_mode", agent.cfg.unlimitedMode)
+                put("unlimited_consent_at", agent.cfg.unlimitedConsentAt)
                 put("ui_tool_preview_chars", agent.cfg.uiToolPreviewChars)
                 put("compact_old_reads", agent.cfg.compactOldReads)
                 put("compact_old_reads_chars", agent.cfg.compactOldReadsChars)
@@ -924,6 +926,7 @@ fun Application.module(agent: Agent, store: Store) {
                 "req_log", "tool_out_chars", "strip_hist_thinking", "price_decimals",
                 "cost_currency", "usd_cny_rate", "ui_lang",
                 "ui_tool_preview_chars",
+                "unlimited_mode",
                 "compact_old_reads", "compact_old_reads_chars",
                 "thin_old_tools", "thin_full_turns", "thin_compact_turns",
             )
@@ -960,12 +963,51 @@ fun Application.module(agent: Agent, store: Store) {
                     update.remove("think_level")
                 }
             }
+            // 无限模式：首次开启必须由用户点击责任声明（/api/unlimited/consent）；这里只允许关闭或有 consent 时保持开启。
+            if (update["unlimited_mode"]?.jsonPrimitive?.booleanOrNull == true && agent.cfg.unlimitedConsentAt.isBlank()) {
+                call.respond(buildJsonObject { put("ok", false); put("error", "请先点击同意责任声明") })
+                return@post
+            }
             if (update.isNotEmpty()) {
                 agent.cfg.save(update)
                 agent.reload()
                 if (agent.cfg.balanceStop > 0.0) Quota.refreshAsync(agent.cfg)
             }
             call.respond(buildJsonObject { put("ok", true) })
+        }
+
+        // ---- 无限模式（必须点击同意责任声明） ----
+        get("/api/unlimited") {
+            call.respond(buildJsonObject {
+                put("ok", true)
+                put("enabled", agent.cfg.unlimitedMode)
+                put("consent_at", agent.cfg.unlimitedConsentAt)
+                put("version", 1)
+                put("disclaimer", UnlimitedMode.DISCLAIMER_ZH)
+                put("disclaimer_en", UnlimitedMode.DISCLAIMER_EN)
+            })
+        }
+        post("/api/unlimited/consent") {
+            val o = runCatching {
+                Json.parseToJsonElement(call.receiveText()) as JsonObject
+            }.getOrNull() ?: JsonObject(emptyMap())
+            val agree = o["agree"]?.jsonPrimitive?.booleanOrNull == true
+            if (agree) {
+                val ts = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date())
+                agent.cfg.save(mapOf(
+                    "unlimited_mode" to JsonPrimitive(true),
+                    "unlimited_consent_at" to JsonPrimitive(ts),
+                    "unlimited_consent_version" to JsonPrimitive(1),
+                ))
+                agent.reload()
+                AimLog.info("unlimited.consent", "enabled" to true, "at" to ts)
+                call.respond(buildJsonObject { put("ok", true); put("enabled", true); put("consent_at", ts) })
+            } else {
+                agent.cfg.save(mapOf("unlimited_mode" to JsonPrimitive(false)))
+                agent.reload()
+                AimLog.info("unlimited.consent", "enabled" to false)
+                call.respond(buildJsonObject { put("ok", true); put("enabled", false); put("consent_at", agent.cfg.unlimitedConsentAt) })
+            }
         }
 
         // ---- 模型 / API Key（GUI 的模型管理面板） ----

@@ -27,6 +27,11 @@ class Config(val path: String, @Volatile var root: JsonObject) {
     /** 界面工具结果字符上限：0 = 不限制（默认显示完整工具结果）。 */
     val uiToolPreviewChars: Int get() =
         (root["ui_tool_preview_chars"]?.jsonPrimitive?.intOrNull ?: 0).coerceIn(0, 200_000)
+    /** 无限模式：仅在用户点击同意责任声明后生效（必须同时存在 consent 时间戳）。 */
+    val unlimitedMode: Boolean
+        get() = (root["unlimited_mode"]?.jsonPrimitive?.booleanOrNull ?: false) && unlimitedConsentAt.isNotBlank()
+    val unlimitedConsentAt: String
+        get() = root["unlimited_consent_at"]?.jsonPrimitive?.contentOrNull.orEmpty()
     val uiLang: String get() {
         val v = root["ui_lang"]?.jsonPrimitive?.contentOrNull?.trim()?.lowercase()
         return if (v in setOf("zh", "en", "ja", "fr", "es")) v!! else "zh"
@@ -162,6 +167,7 @@ class Config(val path: String, @Volatile var root: JsonObject) {
                 "cost_currency" to JsonPrimitive("CNY"),
                 "usd_cny_rate" to JsonPrimitive(7.2),
                 "ui_lang" to JsonPrimitive("zh"),
+                "unlimited_mode" to JsonPrimitive(false),
             )
             val update = LinkedHashMap<String, JsonElement>()
             val schema = cfg.root["config_version"]?.jsonPrimitive?.intOrNull ?: 1
