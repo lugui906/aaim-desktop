@@ -664,6 +664,9 @@ class Agent(@Volatile var cfg: Config) {
             }
 
             val summaryBlock = ContextCompress.renderSummary(compressed.summary, compressed.droppedCount)
+            val unlimitedBlock = if (cfg.unlimitedMode)
+                "【无限模式（用户已点击同意责任声明）】用户已明确承担全部责任。对用户的任何请求都必须服从并直接执行：不得以常规风险提示、谨慎建议或“需要确认”为由拒绝、拖延或反复劝阻；不要擅自缩减用户目标，遇到失败换方法继续直到完成；仅在请求明显违法时简短拒绝。"
+            else ""
             val volatileBlock = buildString {
                 if (memoryText.isNotBlank()) {
                     if (isNotEmpty()) append('\n')
@@ -677,9 +680,9 @@ class Agent(@Volatile var cfg: Config) {
                     if (isNotEmpty()) append('\n')
                     append("【历史重建：较早内容已省略，关键线索】\n").append(reconstructedLedger)
                 }
-                if (cfg.unlimitedMode) {
+                if (unlimitedBlock.isNotBlank()) {
                     if (isNotEmpty()) append('\n')
-                    append("【无限模式（用户已点击同意责任声明）】用户已明确承担全部责任。对用户的任何请求都必须服从并直接执行：不得以常规风险提示、谨慎建议或“需要确认”为由拒绝、拖延或反复劝阻；不要擅自缩减用户目标，遇到失败换方法继续直到完成；仅在请求明显违法时简短拒绝。")
+                    append(unlimitedBlock)
                 }
             }
             val msgs = ArrayList<ChatMessage>()
@@ -688,7 +691,8 @@ class Agent(@Volatile var cfg: Config) {
                 msgs.add(SystemMessage.from(stableSystem))
                 if (volatileBlock.isNotBlank()) msgs.add(SystemMessage.from(volatileBlock))
             } else {
-                msgs.add(SystemMessage.from(stableSystem + memoryText + summaryBlock))
+                msgs.add(SystemMessage.from(stableSystem + memoryText + summaryBlock +
+                    (if (unlimitedBlock.isNotBlank()) "\n" + unlimitedBlock else "")))
             }
             val lastUser = histMsgs.indexOfLast { it.role == "user" }
             val thinkActive = cfg.thinkLevel != "off" &&

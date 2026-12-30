@@ -3908,6 +3908,44 @@ if (usdRateEl) usdRateEl.addEventListener("change", () => {
     try { renderMsgList(); } catch (e) { }
     toast("汇率：1 USD = " + r + " CNY");
 });
+function renderUnlimitedBadge() {
+    const on = !!(config && config.unlimited_mode);
+    const b = document.getElementById("unlimitedBadge");
+    if (b) b.classList.toggle("hidden", !on);
+    const sw = document.getElementById("unlimitedModeSeg");
+    if (sw) sw.checked = on;
+}
+const unlimitedModeSeg = document.getElementById("unlimitedModeSeg");
+if (unlimitedModeSeg) unlimitedModeSeg.addEventListener("change", async () => {
+    if (unlimitedModeSeg.checked) {
+        // 必须先点击责任声明，不能直接勾选生效。
+        unlimitedModeSeg.checked = false;
+        openModal("unlimitedModal");
+    } else {
+        try {
+            const d = await api("/api/unlimited/consent", { method: "POST", body: JSON.stringify({ agree: false }) });
+            config.unlimited_mode = false;
+            renderUnlimitedBadge();
+            toast("已关闭无限模式");
+        } catch (e) { unlimitedModeSeg.checked = true; toast("关闭失败：" + ((e && e.message) || e)); }
+    }
+});
+(function initUnlimitedModal() {
+    const close = () => { try { closeModal("unlimitedModal"); } catch (e) { } renderUnlimitedBadge(); };
+    const c = document.getElementById("unlimitedCancel"); if (c) c.addEventListener("click", close);
+    const x = document.getElementById("unlimitedClose"); if (x) x.addEventListener("click", close);
+    const a = document.getElementById("unlimitedAgree");
+    if (a) a.addEventListener("click", async () => {
+        try {
+            const d = await api("/api/unlimited/consent", { method: "POST", body: JSON.stringify({ agree: true }) });
+            if (d && d.ok === false) { toast(d.error || "开启失败"); return; }
+            config.unlimited_mode = true;
+            config.unlimited_consent_at = (d && d.consent_at) || "";
+            close();
+            toast("无限模式已开启（已同意责任声明）");
+        } catch (e) { toast("开启失败：" + ((e && e.message) || e)); }
+    });
+})();
 const uiLangEl = document.getElementById("uiLang");
 if (uiLangEl) {
     uiLangEl.value = (typeof uiLang === "function") ? uiLang() : "zh";
@@ -5772,6 +5810,7 @@ async function checkForUpdate() {
         config = Object.assign(config, await api("/api/config"));
     } catch (e) { }
     try { applyI18n(); } catch (e) { }
+    try { renderUnlimitedBadge(); } catch (e) { }
     if (!config.engine) config.engine = "chat";
     // 半屏 / 窄窗口启动时侧栏默认收起，避免抽屉直接盖住正文。
     if (window.innerWidth <= 760) config.sidebar_open = false;

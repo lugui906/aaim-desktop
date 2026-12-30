@@ -1,5 +1,9 @@
 # Aaim 更新日志
 
+## 1.4.79
+
+- **无限模式 + 强制责任声明**：设置 → 常用新增「无限模式」开关。打开时必须先弹出并点击「我已阅读并同意责任声明」（记录 `unlimited_consent_at`），后端 `/api/unlimited/consent` 才写入 `unlimited_mode=true`；直接 POST `/api/config` 开启会被拒绝。顶栏显示红色「无限模式」徽标。
+- 开启后：Agent 注入服从指令（不得以常规风险提示/需确认拒绝或拖延，按用户目标执行直至完成）、关闭重复循环自动中止（LoopGuard）与前台桌面工具拦截；`unlimited_mode=false` 可随时关闭。
 ## 1.4.78
 
 - **完整查看自动化/心跳结果**：运行记录不再截断（answer/summary/outcomeSummary 最长 200K 字符）；设置中心「最近自动化运行」每条结果可展开「查看完整结果」，完整正文在滚动区显示。

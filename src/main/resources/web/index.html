@@ -136,6 +136,7 @@
              品牌放在侧栏顶部（见下面的 .brand-row）。 -->
         <div class="top-title" id="topTitle" data-i18n="new.chat">新对话</div>
         <div class="spacer"></div>
+        <span id="unlimitedBadge" class="chip hidden" style="background:#b3261e;color:#fff;font-weight:600;" data-i18n="unlimited.title">无限模式</span>
         <button class="chip icon-only" id="settingsBtn" title="设置" data-i18n-title="settings"><svg class="icon"><use href="#i-settings"/></svg></button>
         <div class="more-wrap">
             <button class="chip icon-only" id="moreBtn" title="更多" aria-haspopup="true" aria-expanded="false" data-i18n-title="u9b0c6c7858"><svg class="icon"><use href="#i-more"/></svg></button>
@@ -304,6 +305,8 @@
                 </nav>
                 <div id="settingsContent" class="settings-content">
                                         <section id="setTabCommon" role="tabpanel">
+                        <label class="setting-switch"><span data-i18n="unlimited.title">无限模式</span><input type="checkbox" id="unlimitedModeSeg"><span class="switch-track"></span></label>
+                        <div class="settings-hint settings-hint-sm muted" data-i18n="unlimited.hint">开启前必须点击同意责任声明；Agent 将服从你的所有请求并放宽常规拦截。</div>
                         <label class="lbl-spaced lbl" for="uiLang" data-i18n="ui_lang">界面语言</label>
                         <select id="uiLang" class="settings-input" style="width:180px;">
                             <option value="zh" data-i18n="u7be2d2d20c">中文</option>
@@ -973,8 +976,21 @@
     <div id="pluginMounts"></div>
 
     <script src="katex.min.js"></script>
-    <script src="i18n.js?v=20261228a"></script>
-    <script src="app.js?v=20261228a"></script>
+    <div class="modal-back hidden" id="unlimitedModal">
+      <div class="modal">
+        <div class="modal-head"><span class="modal-title" data-i18n="unlimited.title">无限模式</span><span class="spacer"></span><button class="chip" id="unlimitedClose"><svg class="icon"><use href="#i-x"/></svg></button></div>
+        <div class="modal-body">
+          <h3 class="settings-section-title" data-i18n="unlimited.disclaimerTitle">责任声明</h3>
+          <p style="line-height:1.75;white-space:pre-wrap;margin:8px 0;" data-i18n="unlimited.disclaimer">无限模式将放宽常规安全拦截与操作确认：Agent 会服从你的一切请求并直接执行，包括高风险的系统操作。由此产生的一切后果（数据丢失、系统损坏、账号或合规风险等）由你自行承担。请确保已备份重要数据，并仅在你能承担责任的范围内使用。点击下方按钮即表示你已阅读并同意本声明。</p>
+        </div>
+        <div class="modal-foot">
+          <button class="chip" id="unlimitedCancel" data-i18n="unlimited.cancel">取消</button>
+          <button class="chip primary" id="unlimitedAgree" data-i18n="unlimited.agree">我已阅读并同意责任声明</button>
+        </div>
+      </div>
+    </div>
+    <script src="i18n.js?v=20261231a"></script>
+    <script src="app.js?v=20261231a"></script>
     <script src="android-ui.js?v=20261228a"></script>
     <script src="onboarding.js"></script>
 </body>

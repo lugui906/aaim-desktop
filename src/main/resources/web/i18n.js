@@ -27,6 +27,10 @@ window.AAIM_I18N = {
     "notice.retry": "网络或服务暂时不可用",
     "footer.copyright": "TS Soft · BSSN AI编程社 · GPL-3.0",
     "auto.exec": "立即执行", "auto.viewFull": "查看完整结果",
+    "unlimited.title": "无限模式", "unlimited.hint": "开启前必须点击同意责任声明；Agent 将服从你的所有请求并放宽常规拦截。",
+    "unlimited.disclaimerTitle": "无限模式",
+    "unlimited.disclaimer": "无限模式将放宽常规安全拦截与操作确认：Agent 会服从你的一切请求并直接执行，包括高风险的系统操作。由此产生的一切后果（数据丢失、系统损坏、账号或合规风险等）由你自行承担。请确保已备份重要数据，并仅在你能承担责任的范围内使用。点击下方按钮即表示你已阅读并同意本声明。",
+    "unlimited.cancel": "取消", "unlimited.agree": "我已阅读并同意责任声明",
   },
   "en": {
     "ui_lang": "Interface language",
@@ -52,6 +56,10 @@ window.AAIM_I18N = {
     "notice.retry": "Network or service temporarily unavailable",
     "footer.copyright": "TS Soft · BSSN AI Programming Club · GPL-3.0",
     "auto.exec": "Run now", "auto.viewFull": "View full result",
+    "unlimited.title": "Unlimited mode", "unlimited.hint": "You must click to accept the liability disclaimer before enabling; the Agent will obey all your requests and relax normal blocks.",
+    "unlimited.disclaimerTitle": "Liability Disclaimer",
+    "unlimited.disclaimer": "Unlimited mode relaxes normal safety blocks and confirmations: the Agent will obey and directly execute all of your requests, including high-risk system operations. You bear sole responsibility for any consequences (data loss, system damage, account or compliance risks). Back up important data and use it only within your own responsibility. Clicking the button below means you have read and agree to this disclaimer.",
+    "unlimited.cancel": "Cancel", "unlimited.agree": "I have read and agree to the liability disclaimer",
   },
   "ja": {
     "ui_lang": "表示言語",
@@ -77,6 +85,10 @@ window.AAIM_I18N = {
     "notice.retry": "ネットワークまたはサービスが一時的に利用できません",
     "footer.copyright": "TS Soft · BSSN AI Programming Club · GPL-3.0",
     "auto.exec": "今すぐ実行", "auto.viewFull": "結果をすべて表示",
+    "unlimited.title": "無限モード", "unlimited.hint": "有効にする前に責任免責事項へ同意する必要があります。Agent はすべての要求に従い、通常の制限を緩和します。",
+    "unlimited.disclaimerTitle": "免責事項",
+    "unlimited.disclaimer": "無限モードは通常の安全ブロックと確認を緩和します。Agent は高リスクなシステム操作を含むすべての要求に従い直接実行します。データ消失・システム破損・アカウントやコンプライアンス上のリスクなど、あらゆる結果はユーザー自身の責任となります。重要データをバックアップし、責任を負える範囲でのみ使用してください。下のボタンを押すと本声明に同意したものとみなされます。",
+    "unlimited.cancel": "キャンセル", "unlimited.agree": "責任免責事項を読み、同意します",
   },
   "fr": {
     "ui_lang": "Langue de l’interface",
@@ -102,6 +114,10 @@ window.AAIM_I18N = {
     "notice.retry": "Réseau ou service temporairement indisponible",
     "footer.copyright": "TS Soft · BSSN AI Programming Club · GPL-3.0",
     "auto.exec": "Exécuter maintenant", "auto.viewFull": "Voir le résultat complet",
+    "unlimited.title": "Mode illimité", "unlimited.hint": "Vous devez accepter la clause de responsabilité avant activation ; l’Agent obéira à toutes vos demandes et assouplira les blocages.",
+    "unlimited.disclaimerTitle": "Clause de responsabilité",
+    "unlimited.disclaimer": "Le mode illimité assouplit les blocages de sécurité et les confirmations habituels : l’Agent obéira et exécutera directement toutes vos demandes, y compris les opérations système à haut risque. Vous assumez l’entière responsabilité de toutes les conséquences (perte de données, dommages système, risques de compte ou de conformité). Sauvegardez vos données importantes et utilisez-le sous votre seule responsabilité. Cliquer sur le bouton ci-dessous vaut acceptation de cette déclaration.",
+    "unlimited.cancel": "Annuler", "unlimited.agree": "J’ai lu et j’accepte la clause de responsabilité",
   },
   "es": {
     "ui_lang": "Idioma de la interfaz",
@@ -127,6 +143,10 @@ window.AAIM_I18N = {
     "notice.retry": "Red o servicio temporalmente no disponible",
     "footer.copyright": "TS Soft · BSSN AI Programming Club · GPL-3.0",
     "auto.exec": "Ejecutar ahora", "auto.viewFull": "Ver resultado completo",
+    "unlimited.title": "Modo ilimitado", "unlimited.hint": "Debes aceptar la declaración de responsabilidad antes de activarlo; el Agente obedecerá todas tus solicitudes y relajará los bloqueos.",
+    "unlimited.disclaimerTitle": "Declaración de responsabilidad",
+    "unlimited.disclaimer": "El modo ilimitado relaja los bloqueos de seguridad y confirmaciones habituales: el Agente obedecerá y ejecutará directamente todas tus solicitudes, incluidas operaciones del sistema de alto riesgo. Asumes toda la responsabilidad de las consecuencias (pérdida de datos, daños al sistema, riesgos de cuenta o cumplimiento). Haz copia de seguridad y úsalo solo bajo tu responsabilidad. Pulsar el botón inferior implica que has leído y aceptas esta declaración.",
+    "unlimited.cancel": "Cancelar", "unlimited.agree": "He leído y acepto la declaración de responsabilidad",
   },
 };
 
