@@ -494,8 +494,9 @@ class Agent(@Volatile var cfg: Config) {
         }
         var balanceStopped = false
         try {
-            val model = withContext(Dispatchers.IO) { buildModel() }
-            val streaming = if (cfg.stream) withContext(Dispatchers.IO) { buildStreamingModel() } else null
+            // 每次模型请求都会重新创建 HTTP 客户端：长命令/网络抖动后旧的 HTTP/2 连接可能僵死，
+            // 若复用同一客户端，自动重试也会继续卡在同一死连接上；新建客户端保证重试走新连接。
+            var streaming: StreamingChatModel? = null
             var specs = tools.availableSpecs(turn.sid)
             var lastPolicyVersion = tools.policyVersion
             // 上下文压缩：按窗口的占用率判断，到可用预算的 95% 才压。
@@ -567,7 +568,7 @@ class Agent(@Volatile var cfg: Config) {
             val compressed = if (ctxOn) {
                 val prior = synchronized(ctxStates) { ctxStates[turn.sid] }
                 val r = ContextCompress.maybeCompress(
-                    withContext(Dispatchers.IO) { model }, historyForCtx, prior,
+                    withContext(Dispatchers.IO) { buildModel() }, historyForCtx, prior,
                     budgetTokens = budget, fixedTokens = fixedTokens,
                     triggerRatio = if (labOn())
                         (cfg.root["costlab_compress_ratio"]?.jsonPrimitive?.intOrNull ?: 65)
@@ -919,6 +920,7 @@ class Agent(@Volatile var cfg: Config) {
                     })
                 }))
                 send(turn, emit, "\n")
+                streaming = if (cfg.stream) withContext(Dispatchers.IO) { buildStreamingModel() } else null
                 try {
                     val outcome = if (streaming != null) {
                         try {
@@ -927,13 +929,13 @@ class Agent(@Volatile var cfg: Config) {
                             if (turn.stopped.get() || t is kotlinx.coroutines.CancellationException) throw t
                             // 网络/限流错误交给外层统一退避重试，不要立刻再发一次同步请求。
                             if (isRetryableModelError(t)) throw t
-                            // 个别接口不支持流式：退回同步
+                            // 个别接口不支持流式：退回同步（新客户端）
                             RequestLog.log(req, turn.sid, cfg.model, "sync-fallback")
-                            StreamOutcome(withContext(Dispatchers.IO) { model.chat(req) }, false, "")
+                            StreamOutcome(withContext(Dispatchers.IO) { buildModel().chat(req) }, false, "")
                         }
                     } else {
                         RequestLog.log(req, turn.sid, cfg.model, "sync")
-                        StreamOutcome(withContext(Dispatchers.IO) { model.chat(req) }, false, "")
+                        StreamOutcome(withContext(Dispatchers.IO) { buildModel().chat(req) }, false, "")
                     }
                     resp = outcome.resp
                     textStreamed = outcome.textStreamed
@@ -999,7 +1001,7 @@ class Agent(@Volatile var cfg: Config) {
                         msgs.clear(); msgs.addAll(rebuilt)
                         req = ChatRequest.builder().messages(msgs).toolSpecifications(specs).build()
                         RequestLog.log(req, turn.sid, cfg.model, "sync-noimage")
-                        resp = withContext(Dispatchers.IO) { model.chat(req) }
+                        resp = withContext(Dispatchers.IO) { buildModel().chat(req) }
                     } else {
                         throw t
                     }
@@ -1016,7 +1018,7 @@ class Agent(@Volatile var cfg: Config) {
                     ai.toolExecutionRequests().isNullOrEmpty() && streaming != null
                 ) {
                     RequestLog.log(req, turn.sid, cfg.model, "sync-retry")
-                    val syncResp = withContext(Dispatchers.IO) { model.chat(req) }
+                    val syncResp = withContext(Dispatchers.IO) { buildModel().chat(req) }
                     val syncAi = syncResp.aiMessage()
                     if (syncAi != null) {
                         resp = syncResp
