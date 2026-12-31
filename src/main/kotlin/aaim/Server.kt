@@ -146,6 +146,7 @@ fun Application.module(agent: Agent, store: Store) {
                 put("sidebar_open", true)
                 put("ai_apps_collapsed", false)
                 put("bg_style", agent.cfg.root["bg_style"] ?: JsonPrimitive("color"))
+                put("web_mode", agent.cfg.webMode)
                 put("web_api_style", agent.cfg.webApiStyle)
                 put("web_api_base", agent.cfg.webApiBase)
                 put("web_api_key_set", agent.cfg.webApiKey.isNotBlank())

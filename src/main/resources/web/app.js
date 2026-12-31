@@ -3946,6 +3946,46 @@ if (unlimitedModeSeg) unlimitedModeSeg.addEventListener("change", async () => {
         } catch (e) { toast("开启失败：" + ((e && e.message) || e)); }
     });
 })();
+function fillToolApi() {
+    const m = document.getElementById("webModeSel"); if (m) m.value = config.web_mode || "api";
+    const st = document.getElementById("webApiStyleSel"); if (st) st.value = config.web_api_style || "deepseek";
+    const b = document.getElementById("webApiBaseInput");
+    if (b && document.activeElement !== b) b.value = config.web_api_base || "";
+    const k = document.getElementById("webApiKeyInput");
+    if (k) {
+        k.value = "";
+        k.placeholder = config.web_api_key_set
+            ? ((typeof t === "function" ? t("toolapi.keySet") : "") || "已设置工具 API Key（留空保持不变）")
+            : ((typeof t === "function" ? t("toolapi.key") : "") || "工具 API Key（留空=沿用模型 Key）");
+    }
+    const state = document.getElementById("toolApiState");
+    if (state) state.textContent = config.web_api_key_set ? "Key：已单独设置" : "Key：沿用模型 Key";
+}
+const toolApiSaveBtn = document.getElementById("toolApiSave");
+if (toolApiSaveBtn) toolApiSaveBtn.addEventListener("click", async () => {
+    const body = {
+        web_mode: ($("#webModeSel") ? $("#webModeSel").value : "api"),
+        web_api_style: ($("#webApiStyleSel") ? $("#webApiStyleSel").value : "deepseek"),
+        web_api_base: ($("#webApiBaseInput") ? $("#webApiBaseInput").value.trim() : ""),
+    };
+    const kv = $("#webApiKeyInput") ? $("#webApiKeyInput").value.trim() : "";
+    if (kv) body.web_api_key = kv;
+    try {
+        await api("/api/config", { method: "POST", body: JSON.stringify(body) });
+        try { config = Object.assign(config, await api("/api/config")); } catch (e) { }
+        fillToolApi();
+        toast("工具 API 已保存");
+    } catch (e) { toast("保存失败：" + ((e && e.message) || e)); }
+});
+const toolApiClearBtn = document.getElementById("toolApiKeyClear");
+if (toolApiClearBtn) toolApiClearBtn.addEventListener("click", async () => {
+    try {
+        await api("/api/config", { method: "POST", body: JSON.stringify({ web_api_key: "" }) });
+        try { config = Object.assign(config, await api("/api/config")); } catch (e) { }
+        fillToolApi();
+        toast("已清除工具 API Key（改为沿用模型 Key）");
+    } catch (e) { toast("清除失败：" + ((e && e.message) || e)); }
+});
 const uiLangEl = document.getElementById("uiLang");
 if (uiLangEl) {
     uiLangEl.value = (typeof uiLang === "function") ? uiLang() : "zh";
@@ -4360,6 +4400,7 @@ function setSettingsTab(tab) {
     const content = document.getElementById("settingsContent");
     if (content) content.scrollTop = 0;
     applyQuickToggles();
+    try { fillToolApi(); } catch (e) { }
     if (tab === "api") {
         try { loadAimKeys(); } catch (e) { }
         try { document.dispatchEvent(new CustomEvent("aaim:keys-tab")); } catch (e) { }
@@ -5812,6 +5853,7 @@ async function checkForUpdate() {
     } catch (e) { }
     try { applyI18n(); } catch (e) { }
     try { renderUnlimitedBadge(); } catch (e) { }
+    try { fillToolApi(); } catch (e) { }
     if (!config.engine) config.engine = "chat";
     // 半屏 / 窄窗口启动时侧栏默认收起，避免抽屉直接盖住正文。
     if (window.innerWidth <= 760) config.sidebar_open = false;
