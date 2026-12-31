@@ -265,6 +265,13 @@ function stripTaskMarkers(s) {
         .replace(/^[ \t]*A+IM[-_ ]?TASK[-_ ]?(?:DONE|PENDING|DOWN|UP)\b[^\n]*(?:\r?\n)?/gim, "")
         .replace(/(?:^|\n)[ \t]*AIM_TASK_(?:DONE|PENDING)[ \t]*$/gim, "");
 }
+// 图片附件的展示净化：把「文件名（/绝对路径.png）」整行替换成只保留图片路径，
+// 再由 linkifyImages 渲染成图片；模型收到的原文（含文件名/路径）不变。
+function stripImageFileNotes(s) {
+    var IMG = '(?:png|jpe?g|webp|gif|bmp)';
+    var re = new RegExp('(?:^|\\n)[ \\t]*[^\\n（）()]+[（(]\\s*(\\/[^\\n（）()]+\\.' + IMG + ')\\s*[）)]', 'gi');
+    return String(s == null ? '' : s).replace(re, function (m, p) { return '\n' + p; }).replace(/^\n+/, '');
+}
 function renderMarkdown(text) {
     text = stripTaskMarkers(text);
     const math = [];
@@ -474,7 +481,8 @@ function msgEl(role, content, skipBody = false) {
     const body = document.createElement("div");
     body.className = "body";
     if (!skipBody) {
-        body.innerHTML = renderMarkdown(content);
+        const shown = role === "user" ? stripImageFileNotes(content) : content;
+        body.innerHTML = renderMarkdown(shown);
         linkifyImages(body);
     }
     if (thinking) el.append(who, thinking, body);
@@ -2246,7 +2254,8 @@ function renderFileChips() {
         const n = document.createElement("span");
         n.className = "n"; n.textContent = f.name;
         const nm = f.path || f.name || "";
-        if (/\.(png|jpe?g|webp|gif|bmp)$/i.test(nm)) {
+        const isImg = /\.(png|jpe?g|webp|gif|bmp)$/i.test(nm);
+        if (isImg) {
             const im = document.createElement("img");
             im.className = "chip-thumb";
             im.alt = "";
@@ -2269,7 +2278,8 @@ function renderFileChips() {
             attachedFiles.splice(i, 1);
             renderFileChips();
         });
-        c.append(n, x);
+        if (isImg) { c.title = f.name || "图片"; c.append(x); }
+        else c.append(n, x);
         fileChips.appendChild(c);
     });
     fileBar.classList.toggle("hidden", attachedFiles.length === 0);

@@ -1,5 +1,13 @@
 # Aaim 更新日志
 
+## 1.4.81
+
+- **图片上传/粘贴 GUI 只显示图片**：用户消息里的图片附件不再显示「文件名（/绝对路径.png）」文字，渲染为纯图片（模型仍收到完整文件名与路径）；历史会话中的旧图片消息也同样净化显示。输入框附件栏的图片只显示缩略图 + 删除按钮，不显示文件名/路径（悬停 title 可看文件名）。
+## 1.4.80
+
+- **心跳 error 修复（余额停止线）**：心跳报错「模型返回空回复」实际是余额低于停止线（6.13 < 7.40）时 Agent 主动拦截、未发模型请求；现在 Automation 识别到「停止线/账户可用余额」提示后标记为 `skipped`（不重试、不算 error），运行记录与完整结果会显示明确原因，也不提供「立即执行」。
+- **BetterChat 支持所有模型厂商**：非 DeepSeek 模型（OpenAI / Qwen / Moonshot / GLM / MiniMax / Ollama 等）自动走通用 OpenAI 兼容 `/chat/completions`（支持 SSE 流式、思考/正文增量、图片多模态、非流式兜底）；若配置了独立搜索 API，会先检索并注入【检索资料】与来源；DeepSeek 模型仍走原 `/responses` 服务端搜索。
+- **独立工具 API 配置**：新增 `SearchApi`，搜索/图片搜索/抓取可独立于对话模型配置（`web_mode`、`web_api_style` = deepseek / tavily / custom、`web_api_base`、`web_api_key`，留空沿用模型接口与 Key）。设置 → 接口与密钥新增「工具 API（搜索 / 抓取 / 图片）」面板（含保存、清除工具 Key）；`webSearch`/`imageSearch`/`fetchUrl` 与通用 BetterChat 均使用该独立配置，不再要求模型必须是 DeepSeek。
 ## 1.4.79
 
 - **无限模式 + 强制责任声明**：设置 → 常用新增「无限模式」开关。打开时必须先弹出并点击「我已阅读并同意责任声明」（记录 `unlimited_consent_at`），后端 `/api/unlimited/consent` 才写入 `unlimited_mode=true`；直接 POST `/api/config` 开启会被拒绝。顶栏显示红色「无限模式」徽标。
