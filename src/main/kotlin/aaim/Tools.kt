@@ -1012,8 +1012,7 @@ class Tools(@Volatile var cfg: Config, private val platform: Platform) {
         @P(name = "timeout_sec", description = "超时秒数，默认 30") timeoutSec: Int = 30,
     ): String = runCatching {
         val timeout = timeoutSec.coerceIn(1, 300) * 1000
-        val p = Providers.resolve(cfg.baseUrl, cfg.model, cfg.provider)
-        if (cfg.webMode != "device" && Providers.isDeepSeek(p, cfg.baseUrl)) {
+        if (cfg.webMode != "device") {
             fetchViaApi(url, timeoutSec)?.let { return it }
         }
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -1036,13 +1035,9 @@ class Tools(@Volatile var cfg: Config, private val platform: Platform) {
         if (text.length > 20_000) text.take(20_000) + "\n…(截断)" else text
     }.getOrElse { "ERROR: ${it.message}" }
 
-    private fun providerKey(): String = cfg.webApiKey.ifBlank { cfg.apiKey }
+    private fun providerKey(): String = SearchApi.key(cfg)
 
-    private fun providerUrl(path: String): String {
-        val b = cfg.webApiBase.ifBlank { cfg.baseUrl }.trim().trimEnd('/')
-        val root = if (b.endsWith("/v1")) b else "$b/v1"
-        return root + path
-    }
+    private fun providerUrl(path: String): String = SearchApi.root(cfg) + path
 
     private fun httpPostJson(url: String, body: String, timeoutMs: Int): String? = runCatching {
         val conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
@@ -1061,43 +1056,23 @@ class Tools(@Volatile var cfg: Config, private val platform: Platform) {
         if (code !in 200..299) null else text
     }.getOrNull()
 
-    /** 服务商搜索（DeepSeek /v1/tools/search），结果比 Bing RSS 干净、相关。 */
+    /** 工具 API 搜索（兼容 DeepSeek / Tavily / 自定义），结果比 Bing RSS 干净、相关。 */
     private fun searchViaApi(query: String, limit: Int, timeoutSec: Int): String? {
-        if ((cfg.webApiBase.ifBlank { cfg.baseUrl }).isBlank() || providerKey().isBlank()) return null
-        val body = buildJsonObject {
-            put("type", "text")
-            put("query", query)
-            put("count", limit.coerceIn(1, 50))
-            put("need_content", true)
-        }.toString()
-        val raw = httpPostJson(providerUrl("/tools/search"), body, timeoutSec.coerceIn(5, 120) * 1000)
-            ?: return null
-        val root = runCatching { Json.parseToJsonElement(raw) as JsonObject }.getOrNull() ?: return null
-        val arr = root["results"] as? JsonArray ?: return null
+        val results = SearchApi.search(cfg, query, limit, timeoutSec, currentSid()) ?: return null
+        if (results.isEmpty()) return null
         val sb = StringBuilder()
-        var n = 0
-        for (el in arr) {
-            if (n >= limit) break
-            val o = el as? JsonObject ?: continue
-            val title = o["title"]?.jsonPrimitive?.contentOrNull.orEmpty().trim()
-            val link = o["url"]?.jsonPrimitive?.contentOrNull.orEmpty().trim()
-            val desc = o["summary"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                .ifBlank { o["snippet"]?.jsonPrimitive?.contentOrNull.orEmpty() }
-            val content = o["content"]?.jsonPrimitive?.contentOrNull.orEmpty()
-            if (title.isBlank() && link.isBlank()) continue
-            n++
-            sb.append(n).append(". ").append(title).append('\n')
-            if (link.isNotBlank()) sb.append("   ").append(link).append('\n')
-            if (desc.isNotBlank()) {
-                sb.append("   ").append(unescapeMd(desc.replace(Regex("\\s+"), " ")).take(300)).append('\n')
-            }
-            if (content.isNotBlank() && n <= 2) {
-                sb.append("   正文：").append(unescapeMd(content.replace(Regex("\\s+"), " ")).take(800)).append('\n')
+        results.take(limit).forEachIndexed { i, r ->
+            val n = i + 1
+            sb.append(n).append(". ").append(r.title).append('\n')
+            if (r.url.isNotBlank()) sb.append("   ").append(r.url).append('\n')
+            val desc = r.summary.ifBlank { r.snippet }
+            if (desc.isNotBlank()) sb.append("   ").append(unescapeMd(desc.replace(Regex("\\s+"), " ")).take(300)).append('\n')
+            if (r.content.isNotBlank() && n <= 2) {
+                sb.append("   正文：").append(unescapeMd(r.content.replace(Regex("\\s+"), " ")).take(800)).append('\n')
             }
             sb.append('\n')
         }
-        if (n > 0) CostLab.recordSearch(currentSid(), 1)
-        return if (n == 0) null else sb.toString().trim()
+        return sb.toString().trim()
     }
 
     /** DeepSeek Search API 图片搜索：text_to_image（以文搜图）/ image_to_image（以图搜图，可附带文字与区域）。 */
@@ -1110,11 +1085,10 @@ class Tools(@Volatile var cfg: Config, private val platform: Platform) {
         count: Int,
         timeoutSec: Int,
     ): String {
-        val p = Providers.resolve(cfg.baseUrl, cfg.model, cfg.provider)
-        if (cfg.webMode == "device" || !Providers.isDeepSeek(p, cfg.baseUrl)) {
-            return "ERROR: 图片搜索需要 DeepSeek Search API（把接口地址设为 api.deepseek.com，且联网方式=api）"
+        if (cfg.webMode == "device" || SearchApi.style(cfg) != "deepseek" || !SearchApi.configured(cfg)) {
+            return "ERROR: 图片搜索需要 DeepSeek 风格工具 API（网页搜索风格选 deepseek，并配置工具 API 地址/Key 或模型接口为 DeepSeek；联网方式需为 api）"
         }
-        if (providerKey().isBlank()) return "ERROR: 缺少 DeepSeek API Key"
+        if (providerKey().isBlank()) return "ERROR: 缺少搜索 API Key"
         if (mode != "text_to_image" && mode != "image_to_image") return "ERROR: mode 只能是 text_to_image 或 image_to_image"
         val body = buildJsonObject {
             put("type", mode)
@@ -1192,17 +1166,7 @@ class Tools(@Volatile var cfg: Config, private val platform: Platform) {
     }
 
     /** 服务商抓取（DeepSeek /v1/tools/fetch），返回 Markdown/正文。 */
-    private fun fetchViaApi(url: String, timeoutSec: Int): String? {
-        if ((cfg.webApiBase.ifBlank { cfg.baseUrl }).isBlank() || providerKey().isBlank()) return null
-        val body = buildJsonObject { put("url", url) }.toString()
-        val raw = httpPostJson(providerUrl("/tools/fetch"), body, timeoutSec.coerceIn(5, 120) * 1000)
-            ?: return null
-        val o = runCatching { Json.parseToJsonElement(raw) as JsonObject }.getOrNull() ?: return null
-        val text = o["content"]?.jsonPrimitive?.contentOrNull.orEmpty()
-        val title = o["title"]?.jsonPrimitive?.contentOrNull.orEmpty()
-        if (text.isBlank()) return null
-        return (if (title.isBlank()) "" else "$title\n") + unescapeMd(text).take(20_000)
-    }
+    private fun fetchViaApi(url: String, timeoutSec: Int): String? = SearchApi.fetch(cfg, url, timeoutSec)
 
     /** 服务商 fetch 返回的 Markdown 里每个标点都被反斜杠转义，读起来很脏。 */
     private fun unescapeMd(s: String): String =
@@ -1241,8 +1205,7 @@ class Tools(@Volatile var cfg: Config, private val platform: Platform) {
         @P(name = "timeout_sec", description = "超时秒数，默认 25") timeoutSec: Int = 25,
     ): String = runCatching {
         val timeout = timeoutSec.coerceIn(1, 120) * 1000
-        val p = Providers.resolve(cfg.baseUrl, cfg.model, cfg.provider)
-        if (cfg.webMode != "device" && Providers.isDeepSeek(p, cfg.baseUrl)) {
+        if (cfg.webMode != "device") {
             searchViaApi(query, limit, timeoutSec)?.let { return it }
         }
         val q = java.net.URLEncoder.encode(query, "UTF-8")

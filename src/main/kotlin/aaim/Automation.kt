@@ -260,6 +260,7 @@ object Automation {
         var lastErr = ""
         var silent = false
         var ok = false
+        var balanceBlocked = false
         var deliverySuppressedReason = ""
         val delivered = ArrayList<JsonObject>()
 
@@ -285,8 +286,16 @@ object Automation {
                                     afterProto = true
                                     val o = runCatching { json.parseToJsonElement(t) as? JsonObject }.getOrNull()
                                     val notice = o?.get("aim_notice") as? JsonObject
-                                    if (notice != null && notice["kind"]?.jsonPrimitive?.contentOrNull == "error") {
-                                        errNotice = notice["text"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                                    if (notice != null) {
+                                        val nk = notice["kind"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                                        val nt = notice["text"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                                        if (nk == "error") {
+                                            errNotice = nt
+                                        } else if (nt.contains("停止线") || nt.contains("账户可用余额")) {
+                                            // 余额停止线拦截：这是主动保护，不是错误，也不应重试。
+                                            errNotice = nt
+                                            balanceBlocked = true
+                                        }
                                     }
                                     true
                                 } else {
@@ -319,6 +328,7 @@ object Automation {
                     lastErr = t.message ?: t.javaClass.simpleName
                     ok = false
                 }
+                if (balanceBlocked) break
                 if (!ok && attempts < total) runCatching { Thread.sleep(2000) }
             }
 
@@ -352,11 +362,16 @@ object Automation {
             activeExecutions.decrementAndGet()
             val endAt = System.currentTimeMillis()
             val status = when {
+                balanceBlocked -> "skipped"
                 !ok -> "error"
                 silent -> "silent"
                 else -> "ok"
             }
-            val completion = if (ok) "succeeded" else "failed"
+            val completion = when {
+                balanceBlocked -> "skipped"
+                ok -> "succeeded"
+                else -> "failed"
+            }
             val outcomeName = ctx?.outcome ?: ""
             val outcomeSummary = ctx?.outcomeSummary ?: ""
             val fullSummary = when {

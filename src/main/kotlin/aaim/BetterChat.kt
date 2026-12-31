@@ -283,13 +283,14 @@ object BetterChat {
         val q = question.trim()
         if (q.isBlank()) return "ERROR: Better-chat 缺少 question"
         if (!cfg.betterChatEnabled) return "ERROR: 深度回答（BetterChat）已在设置中关闭，请在设置里打开或切回 Agent 模式。"
-        val provider = cfg.provider.lowercase()
-        val base = (cfg.webApiBase.ifBlank { cfg.baseUrl }).trim().trimEnd('/')
-        val key = cfg.webApiKey.ifBlank { cfg.apiKey }.trim()
+        val prov = Providers.resolve(cfg.baseUrl, cfg.model, cfg.provider)
+        val deepSeekApi = Providers.isDeepSeek(prov, cfg.baseUrl) ||
+            cfg.provider.lowercase().contains("deepseek") ||
+            cfg.baseUrl.contains("deepseek", true) ||
+            cfg.model.lowercase().contains("deepseek")
+        val base = cfg.baseUrl.trim().trimEnd('/')
+        val key = cfg.apiKey.trim()
         if (key.isBlank()) return "ERROR: Better-chat 没有可用的 API Key"
-        if (!provider.contains("deepseek") && !base.contains("deepseek", true)) {
-            return "ERROR: 内置 Better-chat 目前需要 DeepSeek 接口（deepseek_web_search）"
-        }
         // 账户余额停止线：Chat 模式不经过 Agent 的循环，也必须在这里拦住。
         val balance = Quota.cachedStop(cfg)
         if (balance.blocked) return "**已停止**\n\n${balance.message}"
@@ -317,6 +318,9 @@ object BetterChat {
             append("信息足够就尽快回答，最多 8 次服务端工具调用。最终答案必须带来源，不要混用不同版本。")
             append("\n\n再次强调能力边界：如果本轮既要生成答案/内容又要实际执行电脑操作，先完整输出内容，最后一行输出 __AIM_SWITCH_AGENT__；" +
                 "纯操作没有内容时只输出 __AIM_SWITCH_AGENT__；纯知识问答/解释/写作/代码示例不要输出。不要假装完成。")
+        }
+        if (!deepSeekApi) {
+            return runGeneric(cfg, system, q, context, deepThink, images, voice, thinking, answerDelta, progress)
         }
         var inputBudget = MAX_INPUT_TOKENS
         var root: JsonObject? = null
@@ -457,6 +461,188 @@ object BetterChat {
         val sources: List<Triple<String, String, String>>,
         val answer: String,
     )
+
+    /** 通用 OpenAI 兼容 /chat/completions 路径（OpenAI / Qwen / Moonshot / GLM / Ollama 等）。 */
+    private fun runGeneric(
+        cfg: Config,
+        system: String,
+        q: String,
+        context: String,
+        deepThink: Boolean,
+        images: List<Pair<String, String>>,
+        voice: Boolean,
+        thinking: (String) -> Unit,
+        answerDelta: (String) -> Unit,
+        progress: (String) -> Unit,
+    ): String {
+        val base = cfg.baseUrl.trim().trimEnd('/')
+        if (base.isBlank()) return "ERROR: Better-chat 缺少 base_url"
+        val key = cfg.apiKey.trim()
+        if (key.isBlank()) return "ERROR: Better-chat 没有可用的 API Key"
+        val rootUrl = if (base.endsWith("/v1")) base else "$base/v1"
+        val url = if (base.endsWith("/chat/completions")) base else "$rootUrl/chat/completions"
+
+        // 可选：使用独立搜索工具 API 做一次检索，注入通用模型上下文。
+        val queries = mutableListOf<String>()
+        val sources = mutableListOf<Triple<String, String, String>>()
+        val searchCtx = StringBuilder()
+        runCatching {
+            val qs = q.replace(Regex("\\s+"), " ").trim().take(200)
+            if (qs.isNotBlank() && cfg.webMode != "device" && SearchApi.configured(cfg)) {
+                progress("Better-chat 正在检索资料（${SearchApi.style(cfg)}）…")
+                val rs = SearchApi.search(cfg, qs, 5, 25, null)
+                if (!rs.isNullOrEmpty()) {
+                    queries += qs
+                    rs.forEach { r ->
+                        if (r.url.isNotBlank()) sources += Triple(r.title, r.url, r.date)
+                        searchCtx.append("- ").append(r.title)
+                        if (r.url.isNotBlank()) searchCtx.append(" (").append(r.url).append(")")
+                        val desc = r.summary.ifBlank { r.snippet }.replace(Regex("\\s+"), " ").take(400)
+                        if (desc.isNotBlank()) searchCtx.append(": ").append(desc)
+                        searchCtx.append('\n')
+                    }
+                }
+            }
+        }
+        val imagesLimit = images.take(8)
+        val userText = buildString {
+            if (context.isNotBlank()) append(context.trim()).append("\n\n")
+            append(q)
+            if (searchCtx.isNotBlank()) append("\n\n【检索资料（供参考，引用时标注来源 URL）】\n").append(searchCtx)
+        }
+        val genericSystem = system + "\n\n【通用模型模式】当前通过 OpenAI 兼容 /chat/completions 接口调用 " + cfg.model +
+            "；如提供了【检索资料】，请基于资料回答并在正文引用来源；不要声称调用了不可用的服务端搜索工具。"
+        val userContent: JsonElement = if (imagesLimit.isEmpty()) JsonPrimitive(userText) else buildJsonArray {
+            add(buildJsonObject { put("type", "text"); put("text", userText) })
+            imagesLimit.forEach { (b64, mime) ->
+                add(buildJsonObject {
+                    put("type", "image_url")
+                    put("image_url", buildJsonObject { put("url", "data:$mime;base64,$b64") })
+                })
+            }
+        }
+        val messages = buildJsonArray {
+            add(buildJsonObject { put("role", "system"); put("content", genericSystem) })
+            add(buildJsonObject { put("role", "user"); put("content", userContent) })
+        }
+        val body = buildJsonObject {
+            put("model", cfg.model)
+            put("messages", messages)
+            put("stream", true)
+        }
+        RequestLog.logRaw("betterchat", body, "", cfg.model)
+        progress("Better-chat 正在请求 ${cfg.model}…")
+        val streamed = streamChatCompletions(url, key, body, thinking, answerDelta)
+        if (streamed != null && streamed.answer.isNotBlank()) {
+            return buildReport(streamed.reasons, queries, sources, streamed.answer)
+        }
+        val plainBody = JsonObject(body.toMutableMap().apply { put("stream", JsonPrimitive(false)) })
+        val parsed = postJson(url, key, plainBody)
+        if (parsed == null) {
+            val err = lastError.get().orEmpty()
+            return "ERROR: Better-chat 请求失败" + if (err.isBlank()) "" else "（${err.take(200)}）"
+        }
+        val msg = (parsed["choices"] as? JsonArray)?.firstOrNull()?.let { it as? JsonObject }?.get("message") as? JsonObject
+        val reasoning = reasoningText(msg?.get("reasoning_content") ?: msg?.get("reasoning")).trim()
+        val content = chatContentText(msg?.get("content")).trim()
+        if (reasoning.isNotBlank()) thinking(reasoning)
+        if (content.isBlank()) return "ERROR: Better-chat 接口返回空回复"
+        answerDelta(content)
+        return buildReport(if (reasoning.isBlank()) emptyList() else listOf(reasoning), queries, sources, content)
+    }
+
+    private fun chatContentText(el: JsonElement?): String = when (el) {
+        null, is JsonNull -> ""
+        is JsonPrimitive -> el.contentOrNull.orEmpty()
+        is JsonArray -> el.joinToString("") { part ->
+            val o = part as? JsonObject ?: return@joinToString ""
+            o["text"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        }
+        else -> ""
+    }
+
+    private fun reasoningText(el: JsonElement?): String = when (el) {
+        null, is JsonNull -> ""
+        is JsonPrimitive -> el.contentOrNull.orEmpty()
+        is JsonArray -> el.joinToString("\n") { part ->
+            val o = part as? JsonObject ?: return@joinToString ""
+            o["text"]?.jsonPrimitive?.contentOrNull ?: o["summary"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        }
+        else -> ""
+    }
+
+    /** 通用 /chat/completions SSE（OpenAI 兼容）；返回 null 时调用方退回非流式。 */
+    private fun streamChatCompletions(
+        url: String,
+        key: String,
+        body: JsonObject,
+        thinking: (String) -> Unit,
+        answerDelta: (String) -> Unit,
+    ): Streamed? = runCatching {
+        val c = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 15_000
+            readTimeout = TIMEOUT_MS
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Authorization", "Bearer $key")
+            setRequestProperty("Accept", "text/event-stream")
+        }
+        c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+        val code = c.responseCode
+        if (code !in 200..299) {
+            val err = c.errorStream?.bufferedReader()?.readText().orEmpty()
+            lastError.set("HTTP $code：${err.take(300)}")
+            c.disconnect()
+            return null
+        }
+        val reasoning = StringBuilder()
+        val answer = StringBuilder()
+        val raw = StringBuilder()
+        val ct = c.contentType.orEmpty().lowercase()
+        c.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+            while (true) {
+                val line = reader.readLine() ?: break
+                if (ct.contains("application/json") && !ct.contains("event-stream")) {
+                    raw.append(line).append('\n')
+                    continue
+                }
+                if (!line.startsWith("data:")) continue
+                val data = line.removePrefix("data:").trim()
+                if (data.isEmpty() || data == "[DONE]") continue
+                val ev = runCatching { Json.parseToJsonElement(data) as? JsonObject }.getOrNull() ?: continue
+                val choice = (ev["choices"] as? JsonArray)?.firstOrNull() as? JsonObject ?: continue
+                val delta = (choice["delta"] as? JsonObject) ?: (choice["message"] as? JsonObject)
+                if (delta != null) {
+                    val rz = reasoningText(delta["reasoning_content"] ?: delta["reasoning"])
+                    if (rz.isNotEmpty()) {
+                        reasoning.append(rz)
+                        thinking(rz)
+                    }
+                    val ct2 = chatContentText(delta["content"])
+                    if (ct2.isNotEmpty()) {
+                        answer.append(ct2)
+                        answerDelta(ct2)
+                    }
+                }
+            }
+        }
+        c.disconnect()
+        if (answer.isEmpty() && raw.isNotBlank()) {
+            val obj = runCatching { Json.parseToJsonElement(raw.toString()) as? JsonObject }.getOrNull()
+            val msg = (obj?.get("choices") as? JsonArray)?.firstOrNull()?.let { it as? JsonObject }?.get("message") as? JsonObject
+            val rz = reasoningText(msg?.get("reasoning_content") ?: msg?.get("reasoning"))
+            if (rz.isNotEmpty()) { reasoning.append(rz); thinking(rz) }
+            val ct2 = chatContentText(msg?.get("content"))
+            if (ct2.isNotEmpty()) { answer.append(ct2); answerDelta(ct2) }
+        }
+        if (answer.isEmpty()) null else Streamed(
+            reasons = if (reasoning.isBlank()) emptyList() else listOf(reasoning.toString()),
+            queries = emptyList(),
+            sources = emptyList(),
+            answer = answer.toString(),
+        )
+    }.getOrNull()
 
     private fun buildReport(
         reasons: List<String>,

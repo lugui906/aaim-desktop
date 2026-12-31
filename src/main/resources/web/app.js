@@ -4859,9 +4859,9 @@ function renderAutoRuns(runs) {
         const row = document.createElement("div"); row.className = "model-item auto-run-row";
         const n = document.createElement("span"); n.className = "n"; n.style.flex = "1"; n.style.minWidth = "0";
         const st = r.status || "";
-        const body = (st === "error" ? (r.error || "") : (r.answer || r.outcomeSummary || r.summary || (st === "silent" ? "(静默)" : ""))) || "";
+        const body = (st === "error" || st === "skipped" ? (r.error || r.summary || "") : (r.answer || r.outcomeSummary || r.summary || (st === "silent" ? "(静默)" : ""))) || "";
         const kind = r.kind === "heartbeat" ? "心跳" : (r.kind === "telegram" ? "Telegram" : "自动化");
-        const canRun = st !== "silent" && st !== "error" && String(body).trim().length > 0 && String(body).trim() !== "(静默)";
+        const canRun = st !== "silent" && st !== "error" && st !== "skipped" && String(body).trim().length > 0 && String(body).trim() !== "(静默)";
         n.innerHTML = `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">` +
             `<span style="flex:1;min-width:120px;"><b>${esc(r.title || kind)}</b> <span class="muted">${esc(kind)} · ${esc(st)} · ${esc(r.time || "")} · ${esc(String(r.ms || 0))}ms</span></span>` +
             (canRun ? `<button type="button" class="chip auto-run-exec" data-run-idx="${i}">${esc(t("auto.exec"))}</button>` : "") +
@@ -4880,7 +4880,8 @@ document.addEventListener("click", (e) => {
     const r = (window._autoRuns || [])[idx];
     if (!r) return;
     const st = r.status || "";
-    const body = (st === "error" ? (r.error || "") : (r.answer || r.outcomeSummary || r.summary || "")) || "";
+    if (st === "silent" || st === "skipped") { toast("该次运行没有可执行的结果"); return; }
+    const body = (st === "error" ? (r.error || r.summary || "") : (r.answer || r.outcomeSummary || r.summary || "")) || "";
     if (!String(body).trim()) { toast("没有可执行的结果"); return; }
     const prompt = "以下是心跳/自动化巡检给出的结果与待办，请立即逐项开始执行其中需要处理的事项（需要用户确认的操作先说明，完成后汇报结果）：\n\n" + String(body).trim();
     try { closeSettings(); } catch (err) { }
