@@ -279,8 +279,11 @@ class Agent(@Volatile var cfg: Config) {
         if (oReason) b.maxCompletionTokens(cfg.maxTokens) else b.maxTokens(cfg.maxTokens)
         if (!oReason) b.temperature(0.2)
         val p = Providers.resolve(cfg.baseUrl, modelName, cfg.provider)
-        if (cfg.thinkLevel != "off" && Providers.supportsReasoning(p, modelName)) {
-            runCatching { b.reasoningEffort(cfg.thinkLevel) }
+        // GPT-5 / o 系列即使全局思考档位为 off 也开启中等推理并解析思考，避免「GPT 模型没有思考过程」。
+        val effort = if (cfg.thinkLevel != "off") cfg.thinkLevel
+        else if (Providers.isOpenAiReasoning(modelName)) "medium" else "off"
+        if (effort != "off" && Providers.supportsReasoning(p, modelName)) {
+            runCatching { b.reasoningEffort(effort) }
             // returnThinking 只控制本地是否解析 reasoning_content 增量；
             // sendThinking(true) 才会在后续请求里把 assistant.thinking 作为 reasoning_content 带回。
             runCatching { b.returnThinking(true) }
@@ -453,8 +456,10 @@ class Agent(@Volatile var cfg: Config) {
         if (oReason) b.maxCompletionTokens(cfg.maxTokens) else b.maxTokens(cfg.maxTokens)
         if (!oReason) b.temperature(0.2)
         val p = Providers.resolve(cfg.baseUrl, modelName, cfg.provider)
-        if (cfg.thinkLevel != "off" && Providers.supportsReasoning(p, modelName)) {
-            runCatching { b.reasoningEffort(cfg.thinkLevel) }
+        val effort = if (cfg.thinkLevel != "off") cfg.thinkLevel
+        else if (Providers.isOpenAiReasoning(modelName)) "medium" else "off"
+        if (effort != "off" && Providers.supportsReasoning(p, modelName)) {
+            runCatching { b.reasoningEffort(effort) }
             runCatching { b.returnThinking(true) }
         }
         return b.build()
