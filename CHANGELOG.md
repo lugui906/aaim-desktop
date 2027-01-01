@@ -1,5 +1,10 @@
 # Aaim 更新日志
 
+## 1.4.87
+
+- **全平台启用新图标**：统一替换为 `/home/l/aaim-icons/aaim.svg`（蓝色渐变圆角底座 + 白色 A 与右向箭头）生成的 PNG / ICO / Android mipmap 启动图标；Linux 桌面菜单与系统图标、Windows exe/MSI 图标、Android 启动器与 Web PWA/favicon 同步更新。
+
+
 ## 1.4.86
 
 - **修复 OpenAI / 中转站返回 HTML 导致的「Unexpected character ('<')」执行失败**：
