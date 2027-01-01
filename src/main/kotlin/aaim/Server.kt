@@ -53,6 +53,7 @@ private fun restoreFullReadOutput(raw: String, toolName: String?): String? {
 fun Application.module(agent: Agent, store: Store) {
     install(ContentNegotiation) { json() }
     TaskbarIcon.syncFromConfig(agent.cfg)
+    TaskbarIcon.startThemeWatcher(agent.cfg)
     routing {
         // ---- 首次运行标记（用文件，不占启动时间；前端空闲时再查） ----
         get("/api/onboarded") {
@@ -82,19 +83,23 @@ fun Application.module(agent: Agent, store: Store) {
             })
         }
 
-        // ---- 任务栏图标两版切换 ----
+        // ---- 任务栏图标两版切换 + 深浅主题自动适配 ----
         get("/api/icon") {
-            val v = agent.cfg.taskbarIcon
+            val setting = agent.cfg.taskbarIcon
+            val applied = TaskbarIcon.applyConfigured(agent.cfg)
             call.respond(buildJsonObject {
-                put("version", v)
+                put("version", applied)
+                put("setting", setting)
+                put("dark", TaskbarIcon.isDark())
                 put("versions", buildJsonArray {
-                    add(buildJsonObject { put("id", TaskbarIcon.V1); put("label", "蓝色渐变（旧版）") })
-                    add(buildJsonObject { put("id", TaskbarIcon.V2); put("label", "线稿 A（新版）") })
+                    add(buildJsonObject { put("id", TaskbarIcon.AUTO); put("label", "自动（跟随深浅色）") })
+                    add(buildJsonObject { put("id", TaskbarIcon.V1); put("label", "蓝色渐变（深色界面）") })
+                    add(buildJsonObject { put("id", TaskbarIcon.V2); put("label", "线稿 A（浅色界面）") })
                 })
             })
         }
         get("/api/icon/png") {
-            val v = TaskbarIcon.normalize(call.request.queryParameters["v"])
+            val v = TaskbarIcon.normalizeVersion(call.request.queryParameters["v"])
             call.response.header("Cache-Control", "no-store")
             call.respondBytes(TaskbarIcon.png(v), ContentType.Image.PNG)
         }
@@ -104,10 +109,24 @@ fun Application.module(agent: Agent, store: Store) {
             }.getOrNull() ?: JsonObject(emptyMap())
             val raw = o["version"]?.jsonPrimitive?.contentOrNull
                 ?: o["v"]?.jsonPrimitive?.contentOrNull
-                ?: ""
-            val applied = TaskbarIcon.apply(raw)
-            agent.cfg.save(mapOf("taskbar_icon" to JsonPrimitive(applied)))
-            call.respond(buildJsonObject { put("ok", true); put("version", applied) })
+                ?: TaskbarIcon.AUTO
+            val setting = TaskbarIcon.normalizeSetting(raw)
+            agent.cfg.save(mapOf("taskbar_icon" to JsonPrimitive(setting)))
+            val applied = TaskbarIcon.applyConfigured(agent.cfg)
+            call.respond(buildJsonObject {
+                put("ok", true); put("setting", setting); put("version", applied)
+                put("dark", TaskbarIcon.isDark())
+            })
+        }
+        post("/api/icon/theme") {
+            val o = runCatching {
+                Json.parseToJsonElement(call.receiveText()) as JsonObject
+            }.getOrNull() ?: JsonObject(emptyMap())
+            o["dark"]?.jsonPrimitive?.booleanOrNull?.let { TaskbarIcon.setUiDark(it) }
+            val applied = TaskbarIcon.applyConfigured(agent.cfg)
+            call.respond(buildJsonObject {
+                put("ok", true); put("version", applied); put("dark", TaskbarIcon.isDark())
+            })
         }
 
         // ---- 最小兼容层：让复用过来的 GUI 能启动 ----
@@ -923,6 +942,7 @@ fun Application.module(agent: Agent, store: Store) {
         post("/api/ui/bye") {
             val o = runCatching {
                 Json.parseToJsonElement(call.receiveText()) as JsonObject
+            TaskbarIcon.setUiDark(null)
             }.getOrNull() ?: JsonObject(emptyMap())
             val s = o["session"]?.jsonPrimitive?.contentOrNull.orEmpty()
             // 只接受当前页面的 bye；旧页面重启时的残留 beacon 不能杀死新进程
@@ -1025,7 +1045,7 @@ fun Application.module(agent: Agent, store: Store) {
             }
             if (update.isNotEmpty()) {
                 agent.cfg.save(update)
-                update["taskbar_icon"]?.jsonPrimitive?.contentOrNull?.let { TaskbarIcon.apply(it) }
+                if (update.containsKey("taskbar_icon")) TaskbarIcon.applyConfigured(agent.cfg)
                 agent.reload()
                 if (agent.cfg.balanceStop > 0.0) Quota.refreshAsync(agent.cfg)
             }

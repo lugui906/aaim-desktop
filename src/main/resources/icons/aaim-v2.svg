@@ -2,9 +2,7 @@
      width="104" height="104" viewBox="0 0 104 104"
      role="img" aria-labelledby="title">
   <title id="title">Aaim</title>
-  <!-- 裁掉原字标后的独立任务栏图标；浅色圆角底板保证深色任务栏上墨黑 A 依然可见 -->
-  <rect x="2" y="2" width="100" height="100" rx="24" fill="#F7F9FF"/>
-  <rect x="3" y="3" width="98" height="98" rx="23" fill="none" stroke="#D8E0F0" stroke-width="2"/>
+  <!-- 从原字标 SVG 裁掉右侧文字，仅保留独立 A 图标（浅色界面使用） -->
   <g fill="none" stroke-linecap="round" stroke-linejoin="round">
     <path d="M18 79 45 31 Q52 19 59 31 L86 79"
           stroke="#172033" stroke-width="11"/>

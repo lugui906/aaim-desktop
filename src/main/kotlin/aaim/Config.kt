@@ -44,8 +44,8 @@ class Config(val path: String, @Volatile var root: JsonObject) {
         get() = (root["unlimited_mode"]?.jsonPrimitive?.booleanOrNull ?: false) && unlimitedConsentAt.isNotBlank()
     val unlimitedConsentAt: String
         get() = root["unlimited_consent_at"]?.jsonPrimitive?.contentOrNull.orEmpty()
-    /** 任务栏/托盘图标版本：v1=蓝色渐变，v2=裁掉字标的线稿 A（默认新版）。 */
-    val taskbarIcon: String get() = TaskbarIcon.normalize(root["taskbar_icon"]?.jsonPrimitive?.contentOrNull)
+    /** 任务栏/托盘图标：auto（深色→v1 蓝色渐变，浅色→v2 线稿 A）/ v1 / v2。 */
+    val taskbarIcon: String get() = TaskbarIcon.normalizeSetting(root["taskbar_icon"]?.jsonPrimitive?.contentOrNull)
     val uiLang: String get() {
         val v = root["ui_lang"]?.jsonPrimitive?.contentOrNull?.trim()?.lowercase()
         return if (v in setOf("zh", "en", "ja", "fr", "es")) v!! else "zh"
