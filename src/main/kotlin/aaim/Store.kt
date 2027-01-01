@@ -214,21 +214,21 @@ private fun normalizeIncoming(incoming: JsonArray, oldMsgs: JsonArray): JsonArra
     return JsonArray(out)
 }
 
-private fun messageRank(o: JsonObject): Triple<Int, Int, Int> {
-    val contentLen = o["content"]?.jsonPrimitive?.contentOrNull.orEmpty().length
-    val segsLen = (o["segs"] as? JsonArray)?.toString()?.length ?: 0
-    val usageRank = if (o["usage"] is JsonObject) 1 else 0
-    return Triple(contentLen, segsLen, usageRank)
-}
-
 /** 同一条 mid 的旧/新版本：保留更完整的一版，流式中的短快照不会覆盖最终回答。 */
 private fun chooseMessage(old: JsonObject, incoming: JsonObject): JsonObject {
-    val a = messageRank(old)
-    val b = messageRank(incoming)
-    return if (b.first > a.first ||
-        (b.first == a.first && b.second > a.second) ||
-        (b.first == a.first && b.second == a.second && b.third >= a.third)
-    ) incoming else old
+    if (old == incoming) return old
+    val oldLen = old["content"]?.jsonPrimitive?.contentOrNull.orEmpty().length
+    val newLen = incoming["content"]?.jsonPrimitive?.contentOrNull.orEmpty().length
+    if (oldLen != newLen) return if (newLen > oldLen) incoming else old
+
+    val oldSegs = old["segs"] as? JsonArray
+    val newSegs = incoming["segs"] as? JsonArray
+    if (oldSegs != newSegs) {
+        val oldSegsLen = oldSegs?.toString()?.length ?: 0
+        val newSegsLen = newSegs?.toString()?.length ?: 0
+        if (oldSegsLen != newSegsLen) return if (newSegsLen > oldSegsLen) incoming else old
+    }
+    return if (old["usage"] is JsonObject && incoming["usage"] !is JsonObject) old else incoming
 }
 
 private fun mergeMessages(
