@@ -1340,12 +1340,41 @@ fun Application.module(agent: Agent, store: Store) {
             })
         }
         post("/api/automation/run") {
-            val o = runCatching {
-                Json.parseToJsonElement(call.receiveText()) as JsonObject
-            }.getOrNull() ?: JsonObject(emptyMap())
-            val id = o["id"]?.jsonPrimitive?.longOrNull ?: 0L
+            val body = runCatching {
+                Json.parseToJsonElement(call.receiveText()) as? JsonObject
+            }.getOrNull()
+            if (body == null) {
+                call.respond(HttpStatusCode.BadRequest, buildJsonObject {
+                    put("ok", false)
+                    put("error", "请求体必须是 JSON 对象")
+                })
+                return@post
+            }
+            val id = body["id"]?.jsonPrimitive?.longOrNull
+            if (id == null || id <= 0L) {
+                call.respond(HttpStatusCode.BadRequest, buildJsonObject {
+                    put("ok", false)
+                    put("error", "需要有效的自动化任务 id")
+                })
+                return@post
+            }
             val ok = Scheduler.fireNow(store, id)
-            call.respond(buildJsonObject { put("ok", ok) })
+            call.respond(
+                if (ok) HttpStatusCode.Accepted else HttpStatusCode.Conflict,
+                buildJsonObject {
+                    put("ok", ok)
+                    if (ok) {
+                        put("id", id)
+                        put("queued", Automation.headless())
+                        put("message", if (Automation.headless()) "任务已加入后台执行队列" else "任务已发送到界面收件箱")
+                    } else {
+                        val exists = store.schedule().any {
+                            it.jsonObject["id"]?.jsonPrimitive?.longOrNull == id
+                        }
+                        put("error", if (!exists) "未找到自动化任务" else "任务当前不在活跃时段或无法触发")
+                    }
+                },
+            )
         }
         get("/api/heartbeat") { call.respond(Heartbeat.status()) }
         post("/api/heartbeat") {
