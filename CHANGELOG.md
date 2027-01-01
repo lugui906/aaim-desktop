@@ -1,5 +1,14 @@
 # Aaim 更新日志
 
+## 1.4.93
+
+- **原生适配 4sAPI 中转站（4sapi.org）**：
+  - 新增厂商预设「4sAPI 中转站」（`https://4sapi.org/v1`，默认模型 `gpt-6.2-sol` / `deepseek-flash`），`/v1/models` 模型列表自动可用。
+  - GPT-6 / GPT-5 / o 系列推理模型带工具时**直接走 `/v1/responses`**，不再先撞一次 `/v1/chat/completions` 的 `reasoning_effort + tools` 400；思考强度使用 4sAPI 支持的 `low/medium/high/xhigh/max`。
+  - 余额查询对 4sAPI 返回清晰说明（中转站无统一余额接口，以站内后台为准），不启用余额停止线，额度误报时仍继续发送。
+  - 已用真实 4sAPI Key 实测：零报错、零重试提示直接返回回答。
+
+
 ## 1.4.92
 
 - **防止中转站以「额度不足」作祟**：余额停止线只对 DeepSeek 官方接口（`api.deepseek.com`）生效；非 DeepSeek / 中转站接口不再因缓存余额或误报预先拦截，且收到 `insufficient / quota / balance / 余额不足` 错误时仍自动继续发送一次，只有真实持续拒绝才给出明确提示。
