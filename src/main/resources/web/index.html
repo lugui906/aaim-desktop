@@ -361,6 +361,40 @@
                         <label class="setting-switch"><span data-i18n="unlimited.title">无限模式</span><input type="checkbox" id="unlimitedModeSeg"><span class="switch-track"></span></label>
                         <div class="settings-hint settings-hint-sm muted" data-i18n="unlimited.hint">开启前必须点击同意责任声明；Agent 将服从你的所有请求并放宽常规拦截。</div>
 
+                    <label class="lbl-spaced lbl" data-i18n="feat.title">各功能模型</label>
+                    <div class="settings-hint settings-hint-sm muted" data-i18n="feat.hint">留空 = 跟随主模型；使用同一接口地址与 Key，只填模型名。</div>
+                        <div class="settings-row" style="margin:4px 0;">
+                            <label class="lbl" style="width:42%;margin:0;flex:0 0 42%;" data-i18n="feat.better_chat">深度回答（BetterChat）</label>
+                            <input class="search-in feature-model-input" data-feature="better_chat" list="providerModels" style="margin:0;flex:1;" placeholder="跟随主模型" autocomplete="off">
+                        </div>
+                        <div class="settings-row" style="margin:4px 0;">
+                            <label class="lbl" style="width:42%;margin:0;flex:0 0 42%;" data-i18n="feat.summary">上下文摘要</label>
+                            <input class="search-in feature-model-input" data-feature="summary" list="providerModels" style="margin:0;flex:1;" placeholder="跟随主模型" autocomplete="off">
+                        </div>
+                        <div class="settings-row" style="margin:4px 0;">
+                            <label class="lbl" style="width:42%;margin:0;flex:0 0 42%;" data-i18n="feat.memory">长期记忆更新</label>
+                            <input class="search-in feature-model-input" data-feature="memory" list="providerModels" style="margin:0;flex:1;" placeholder="跟随主模型" autocomplete="off">
+                        </div>
+                        <div class="settings-row" style="margin:4px 0;">
+                            <label class="lbl" style="width:42%;margin:0;flex:0 0 42%;" data-i18n="feat.title">对话标题生成</label>
+                            <input class="search-in feature-model-input" data-feature="title" list="providerModels" style="margin:0;flex:1;" placeholder="跟随主模型" autocomplete="off">
+                        </div>
+                        <div class="settings-row" style="margin:4px 0;">
+                            <label class="lbl" style="width:42%;margin:0;flex:0 0 42%;" data-i18n="feat.suggestions">首页推荐生成</label>
+                            <input class="search-in feature-model-input" data-feature="suggestions" list="providerModels" style="margin:0;flex:1;" placeholder="跟随主模型" autocomplete="off">
+                        </div>
+                        <div class="settings-row" style="margin:4px 0;">
+                            <label class="lbl" style="width:42%;margin:0;flex:0 0 42%;" data-i18n="feat.subagent">子 Agent</label>
+                            <input class="search-in feature-model-input" data-feature="subagent" list="providerModels" style="margin:0;flex:1;" placeholder="跟随主模型" autocomplete="off">
+                        </div>
+                        <div class="settings-row" style="margin:4px 0;">
+                            <label class="lbl" style="width:42%;margin:0;flex:0 0 42%;" data-i18n="feat.automation">心跳 / 自动化</label>
+                            <input class="search-in feature-model-input" data-feature="automation" list="providerModels" style="margin:0;flex:1;" placeholder="跟随主模型" autocomplete="off">
+                        </div>
+                    <div class="settings-row" style="margin-top:6px;">
+                        <button class="chip primary" id="featureModelsSave" data-i18n="feat.save">保存功能模型</button>
+                    </div>
+
                 </div>
 
                 <!-- ===== 接口与密钥 ===== -->
@@ -1013,8 +1047,8 @@
         </div>
       </div>
     </div>
-    <script src="i18n.js?v=20261231b"></script>
-    <script src="app.js?v=20261231c"></script>
+    <script src="i18n.js?v=20270101a"></script>
+    <script src="app.js?v=20270101a"></script>
     <script src="android-ui.js?v=20261228a"></script>
     <script src="onboarding.js"></script>
 </body>

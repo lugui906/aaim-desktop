@@ -3996,6 +3996,30 @@ if (toolApiClearBtn) toolApiClearBtn.addEventListener("click", async () => {
         toast("已清除工具 API Key（改为沿用模型 Key）");
     } catch (e) { toast("清除失败：" + ((e && e.message) || e)); }
 });
+function fillFeatureModels() {
+    const fm = (config && config.feature_models) || {};
+    const follow = ((typeof t === "function" ? t("feat.follow") : "") || "跟随主模型") + " (" + (config.model || "") + ")";
+    document.querySelectorAll(".feature-model-input").forEach(inp => {
+        const k = inp.dataset.feature || "";
+        inp.value = fm[k] || "";
+        inp.placeholder = follow;
+    });
+}
+const featureModelsSaveBtn = document.getElementById("featureModelsSave");
+if (featureModelsSaveBtn) featureModelsSaveBtn.addEventListener("click", async () => {
+    const fm = {};
+    document.querySelectorAll(".feature-model-input").forEach(inp => {
+        const k = inp.dataset.feature || "";
+        const v = String(inp.value || "").trim();
+        if (k && v) fm[k] = v;
+    });
+    try {
+        await api("/api/config", { method: "POST", body: JSON.stringify({ feature_models: fm }) });
+        try { config = Object.assign(config, await api("/api/config")); } catch (e) { }
+        fillFeatureModels();
+        toast("功能模型已保存");
+    } catch (e) { toast("保存失败：" + ((e && e.message) || e)); }
+});
 const uiLangEl = document.getElementById("uiLang");
 if (uiLangEl) {
     uiLangEl.value = (typeof uiLang === "function") ? uiLang() : "zh";
@@ -4411,6 +4435,8 @@ function setSettingsTab(tab) {
     if (content) content.scrollTop = 0;
     applyQuickToggles();
     try { fillToolApi(); } catch (e) { }
+    try { fillFeatureModels(); } catch (e) { }
+    try { fillFeatureModels(); } catch (e) { }
     if (tab === "api") {
         try { loadAimKeys(); } catch (e) { }
         try { document.dispatchEvent(new CustomEvent("aaim:keys-tab")); } catch (e) { }
