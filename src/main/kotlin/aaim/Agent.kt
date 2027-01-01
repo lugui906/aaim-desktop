@@ -791,6 +791,7 @@ class Agent(@Volatile var cfg: Config) {
             var netRetriesTotal = 0
             var toolSeq = 0
             var toolsDisabled = false
+            var htmlBaseFixTried = false
             val injectedManuals = HashSet<String>()
             fun injectToolManual(toolName: String) {
                 val key = toolManualKey(toolName) ?: return
@@ -937,8 +938,9 @@ class Agent(@Volatile var cfg: Config) {
                             streamOnce(streaming, req, turn, emit)
                         } catch (t: Throwable) {
                             if (turn.stopped.get() || t is kotlinx.coroutines.CancellationException) throw t
-                            // 网络/限流错误交给外层统一退避重试，不要立刻再发一次同步请求。
-                            if (isRetryableModelError(t)) throw t
+                            // 接口返回 HTML（例如 base_url 漏了 /v1 命中代理首页）时不要再退一次同步请求，
+                            // 那只会对同一个 HTML 页面重复报错一次。
+                            if (isHtmlResponseError(t) || isRetryableModelError(t)) throw t
                             // 个别接口不支持流式：退回同步（新客户端）
                             RequestLog.log(req, turn.sid, turnModel, "sync-fallback")
                             StreamOutcome(withContext(Dispatchers.IO) { buildModel(turnModel).chat(req) }, false, "")
@@ -968,6 +970,27 @@ class Agent(@Volatile var cfg: Config) {
                         System.err.println("[aaim] reasoning_content required for history; restored full thinking (${strippedThinking.size} msgs)")
                         notice(turn, emit, "warn", "（接口要求历史思考原样回传，已恢复完整思考重试一次）")
                         continue
+                    }
+                    // 接口返回 HTML 而不是 JSON：常见于 base_url 漏写 /v1（中转站根路径是网页），
+                    // 或代理 / Cloudflare 返回登录页、错误页。自动补一次 /v1 重试并持久化修正；
+                    // 不能把它误当成「模型写坏了工具参数 JSON」去反复重放。
+                    if (isHtmlResponseError(t)) {
+                        val base = cfg.baseUrl.trim().trimEnd('/')
+                        if (!htmlBaseFixTried && !base.endsWith("/v1", true)) {
+                            htmlBaseFixTried = true
+                            val fixed = "$base/v1"
+                            cfg.save(mapOf("base_url" to JsonPrimitive(fixed)))
+                            notice(turn, emit, "warn",
+                                "接口返回了 HTML 页面（通常是接口地址缺少 /v1），已自动修正为 $fixed 并重试；" +
+                                    "如仍失败请检查中转站 Key 与模型名。")
+                            continue
+                        }
+                        throw IllegalStateException(
+                            "接口返回了 HTML 页面而不是 JSON（当前接口地址：${cfg.baseUrl}）。" +
+                                "请检查设置 → 接口与密钥：OpenAI 兼容接口通常需要以 /v1 结尾" +
+                                "（例如 https://4sapi.org/v1），或中转站返回了登录/错误页、风控拦截。",
+                            t,
+                        )
                     }
                     // 模型偶尔把工具参数 JSON 写坏（未转义的引号/反斜杠/逗号），
                     // LangChain4j 在解析阶段就抛异常。
@@ -1486,6 +1509,10 @@ class Agent(@Volatile var cfg: Config) {
             m.contains("connection") || m.contains("connect") || m.contains("unreachable") ||
                 m.contains("unknownhost") ->
                 "\n> 连不上接口地址。检查网络，或确认设置里的接口地址没写错。\n"
+            isHtmlResponseError(t) ->
+                "\n> 接口返回 HTML 页面而不是 JSON：常见原因是接口地址缺少 `/v1`" +
+                    "（如应填 https://4sapi.org/v1），或代理返回了登录/错误页。" +
+                    "到设置 → 接口与密钥核对接口地址、Key 与模型名。\n"
             m.contains("429") || m.contains("rate limit") ->
                 "\n> 请求太频繁被限流，等十几秒再试。\n"
             else -> ""
@@ -1603,16 +1630,38 @@ class Agent(@Volatile var cfg: Config) {
         return runCatching { json.parseToJsonElement(a) is JsonObject }.getOrDefault(false)
     }
 
+    /** 模型 HTTP 响应不是 JSON（而是 HTML 错误页/网关首页）时，Jackson 会报 Unexpected character ('<')。 */
+    private fun isHtmlResponseError(t: Throwable): Boolean {
+        var c: Throwable? = t
+        var depth = 0
+        while (c != null && depth++ < 8) {
+            val n = c.javaClass.name.lowercase()
+            val m = (c.message ?: "").lowercase()
+            if (m.contains("unexpected character ('<'") || m.contains("<!doctype html") ||
+                m.contains("<html") || (n.contains("jsonparse") && m.contains("expected a valid value"))
+            ) return true
+            c = c.cause
+        }
+        return false
+    }
+
     private fun isToolJsonError(t: Throwable): Boolean {
+        if (isHtmlResponseError(t)) return false
         var c: Throwable? = t
         var depth = 0
         while (c != null && depth++ < 8) {
             val n = c.javaClass.name
             val m = c.message ?: ""
-            if (n.contains("JsonParseException") || n.contains("JsonProcessingException") ||
+            val trace = c.stackTrace.take(14).joinToString(" ") { "${it.className}.${it.methodName}" }
+            val jsonErr = n.contains("JsonParseException") || n.contains("JsonProcessingException") ||
                 m.contains("JsonParseException") || m.contains("Unexpected character") ||
                 m.contains("expecting comma") || m.contains("was expecting comma")
-            ) return true
+            // 工具参数解析失败一定发生在工具调用/参数处理路径；模型响应的 JSON 报错不能误算进来。
+            val toolCtx = listOf(n, m, trace).any { x ->
+                x.contains("Tool", ignoreCase = true) || x.contains("argument", ignoreCase = true) ||
+                    x.contains("aaim.Tools", ignoreCase = true)
+            }
+            if (jsonErr && toolCtx) return true
             c = c.cause
         }
         return false
