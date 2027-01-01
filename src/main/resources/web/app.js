@@ -3742,6 +3742,7 @@ function applyTheme(mode) {
     if (meta) meta.setAttribute("content", dark ? "#101216" : "#eef1f7");
     document.querySelectorAll("#themeSeg .seg-item").forEach(b =>
         b.classList.toggle("selected", b.dataset.themeMode === mode));
+    if (typeof syncTaskbarTheme === "function") syncTaskbarTheme();
 }
 function answerFont() {
     try {
@@ -3760,7 +3761,7 @@ function applyAnswerFont(size) {
 /* 跟随系统时，系统主题切换要实时生效 */
 try {
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const onScheme = () => { if (themeMode() === "auto") applyTheme("auto"); };
+    const onScheme = () => { if (themeMode() === "auto") applyTheme("auto"); else syncTaskbarTheme(); };
     if (mq.addEventListener) mq.addEventListener("change", onScheme);
     else if (mq.addListener) mq.addListener(onScheme);
 } catch (e) { }
@@ -3969,14 +3970,27 @@ if (unlimitedModeSeg) unlimitedModeSeg.addEventListener("change", async () => {
     });
 })();
 function fillTaskbarIcon() {
-    const v = (config && config.taskbar_icon) || "v2";
+    const setting = (config && config.taskbar_icon) || "auto";
+    let dark = false;
+    try { dark = resolveTheme(themeMode()) === "dark"; } catch (e) { }
+    const effective = setting === "auto" ? (dark ? "v1" : "v2") : setting;
     document.querySelectorAll(".taskbar-icon-card").forEach(b => {
-        const on = b.dataset.icon === v;
+        const on = b.dataset.icon === setting;
         b.classList.toggle("selected", on);
         b.setAttribute("aria-pressed", String(on));
     });
+    const autoImg = document.querySelector('.taskbar-icon-card[data-icon="auto"] img');
+    if (autoImg) autoImg.src = "/api/icon/png?v=" + encodeURIComponent(effective);
     const fav = document.querySelector('link[rel="icon"]');
-    if (fav) fav.href = "/api/icon/png?v=" + encodeURIComponent(v);
+    if (fav) fav.href = "/api/icon/png?v=" + encodeURIComponent(effective);
+}
+async function syncTaskbarTheme() {
+    try {
+        const dark = resolveTheme(themeMode()) === "dark";
+        const d = await api("/api/icon/theme", { method: "POST", body: JSON.stringify({ dark: dark }) });
+        if (d && d.version) config.taskbar_icon_effective = d.version;
+        fillTaskbarIcon();
+    } catch (e) { }
 }
 (function bindTaskbarIconUi() {
     document.querySelectorAll(".taskbar-icon-card").forEach(b =>
@@ -3984,7 +3998,8 @@ function fillTaskbarIcon() {
             try {
                 const d = await api("/api/icon", { method: "POST", body: JSON.stringify({ version: b.dataset.icon }) });
                 if (d && d.ok === false) { toast(d.error || "切换失败"); return; }
-                config.taskbar_icon = (d && d.version) || b.dataset.icon;
+                config.taskbar_icon = (d && d.setting) || b.dataset.icon;
+                if (d && d.version) config.taskbar_icon_effective = d.version;
                 fillTaskbarIcon();
                 toast((typeof t === "function" ? t("taskbar.saved") : "") || "任务栏图标已切换");
             } catch (e) { toast("切换失败：" + ((e && e.message) || e)); }
@@ -4138,6 +4153,7 @@ if (uiLangEl) {
         config.ui_lang = uiLangEl.value;
         persistConfig();
         try { applyI18n(); } catch (e) { }
+    try { syncTaskbarTheme(); } catch (e) { }
         try { refreshLabStats(); } catch (e) { }
         try { fillToolApi(); fillImageGen(); fillFeatureModels(); fillTaskbarIcon(); } catch (e) { }
         toast("界面语言 / Language: " + uiLangEl.value);

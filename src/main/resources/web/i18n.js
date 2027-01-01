@@ -2122,3 +2122,27 @@ window.AAIM_I18N_EXTRA = {
   for (var l in add) if (window.AAIM_I18N && window.AAIM_I18N[l])
     for (var k in add[l]) window.AAIM_I18N[l][k] = add[l][k];
 })();
+
+
+/* 任务栏图标：深浅主题两版映射 */
+(function () {
+  var add = {
+    zh: { "taskbar.title": "任务栏图标", "taskbar.auto": "自动（跟随深浅色）",
+          "taskbar.v1": "蓝色渐变（深色）", "taskbar.v2": "线稿 A（浅色）",
+          "taskbar.hint": "自动模式：深色界面用蓝色渐变，浅色界面用裁字标后的线稿 A；也可固定任选一版。" },
+    en: { "taskbar.title": "Taskbar icon", "taskbar.auto": "Auto (follow theme)",
+          "taskbar.v1": "Blue gradient (dark)", "taskbar.v2": "Line-art A (light)",
+          "taskbar.hint": "Auto: blue gradient on dark UI, cropped line-art A on light UI; or pin either version." },
+    ja: { "taskbar.title": "タスクバーアイコン", "taskbar.auto": "自動（テーマに追従）",
+          "taskbar.v1": "青いグラデーション（ダーク）", "taskbar.v2": "線画 A（ライト）",
+          "taskbar.hint": "自動ではダーク画面に青いグラデーション、ライト画面に文字を切った線画 A を使用します。" },
+    fr: { "taskbar.title": "Icône de la barre des tâches", "taskbar.auto": "Auto (selon le thème)",
+          "taskbar.v1": "Dégradé bleu (sombre)", "taskbar.v2": "A en traits (clair)",
+          "taskbar.hint": "Auto : dégradé bleu en thème sombre, A en traits sans texte en thème clair ; ou choix fixe." },
+    es: { "taskbar.title": "Icono de la barra de tareas", "taskbar.auto": "Auto (según tema)",
+          "taskbar.v1": "Degradado azul (oscuro)", "taskbar.v2": "A en líneas (claro)",
+          "taskbar.hint": "Auto: degradado azul en tema oscuro, A en líneas sin texto en tema claro; o fija una versión." }
+  };
+  for (var l in add) if (window.AAIM_I18N && window.AAIM_I18N[l])
+    for (var k in add[l]) window.AAIM_I18N[l][k] = add[l][k];
+})();
