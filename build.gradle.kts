@@ -36,8 +36,7 @@ kotlin { jvmToolchain(17) }
 val selfTest = tasks.register<JavaExec>("selfTest") {
     group = "verification"
     description = "Run Aaim core logic self-tests without external test dependencies"
-    dependsOn("classes")
-    classpath = sourceSets["main"].runtimeClasspath + sourceSets["test"].output
+    classpath = sourceSets["test"].runtimeClasspath
     mainClass.set("aaim.CoreTestsKt")
 }
 tasks.named("check") { dependsOn(selfTest) }

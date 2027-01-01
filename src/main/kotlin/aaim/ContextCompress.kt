@@ -130,7 +130,7 @@ object ContextCompress {
 
     /** 用于复用摘要的指纹：已压缩条数 + 这段内容的 token 数。 */
     fun fingerprint(list: List<HistMsg>, n: Int): String {
-        val head = list.take(n)
+        val head = list.subList(0, n.coerceAtMost(list.size))
         return "$n:${countTokens(head)}"
     }
 
@@ -226,7 +226,9 @@ object ContextCompress {
             }
         }
 
-        val used = fixedTokens + countTokens(list.drop(base)) + countText(summary)
+        val rest = list.subList(base, list.size)
+        val summaryTokens = countText(summary)
+        val used = fixedTokens + countTokens(rest) + summaryTokens
         // 负数触发线 = 无限上限 = 关闭自动压缩；仍保留已压缩前缀的摘要。
         if (triggerTokens < 0) return Plan(base, summary, used, base, base)
         // 绝对触发线是“用户希望多早压”，但不能早于窗口本身装不下。
@@ -250,14 +252,13 @@ object ContextCompress {
          * 这种情况直接不压，日志留痕方便排查（通常是 context_window 填小了，
          * 或者设了很长的系统提示/很多工具）。
          */
-        if (fixedTokens + countText(summary) >= budgetTokens) {
+        if (fixedTokens + summaryTokens >= budgetTokens) {
             AimLog.warn("ctx.skip.futile", "fixed" to fixedTokens,
-                "summary" to countText(summary), "budget" to budgetTokens)
+                "summary" to summaryTokens, "budget" to budgetTokens)
             return Plan(base, summary, used, base, base)
         }
 
         // ---------- 第二步：确实超线，只压 base 之后的部分 ----------
-        val rest = list.drop(base)
         if (rest.size <= keepRecent + 2) return Plan(base, summary, used, base, base)
 
         val target = if (targetTokens > 0) {
@@ -268,7 +269,7 @@ object ContextCompress {
         }
         // opencode 默认保留约 15K token 的最近原文，而不是固定 6 条消息。
         val tailLimit = maxOf(
-            target - fixedTokens - countText(summary),
+            target - fixedTokens - summaryTokens,
             minOf(15_000, (budgetTokens * 0.4).toInt()),
         )
         val keepTail = pickTail(rest, tailLimit, keepRecent)
@@ -609,7 +610,7 @@ object ContextCompress {
         var acc = 0
         var n = 0
         for (i in list.indices.reversed()) {
-            val t = countTokens(listOf(list[i]))
+            val t = messageTokens(list[i])
             if (n >= keepRecent && acc + t > limit) break
             acc += t
             n++

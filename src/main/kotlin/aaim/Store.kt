@@ -151,15 +151,20 @@ private fun readJsonObjectFile(f: File): JsonObject? = runCatching {
 private fun MessageMidOf(o: JsonObject): String =
     o["mid"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
 
+private fun withMid(o: JsonObject, mid: String): JsonObject {
+    if (o["mid"] == JsonPrimitive(mid)) return o
+    return buildJsonObject {
+        put("mid", mid)
+        o.forEach { (k, v) -> if (k != "mid") put(k, v) }
+    }
+}
+
 private fun withMids(input: JsonArray): JsonArray {
     val out = ArrayList<JsonElement>(input.size)
     input.forEach { el ->
         val o = el as? JsonObject ?: return@forEach
         val mid = MessageMidOf(o).ifBlank { newMessageMid() }
-        val m = LinkedHashMap<String, JsonElement>()
-        m["mid"] = JsonPrimitive(mid)
-        o.forEach { (k, v) -> if (k != "mid") m[k] = v }
-        out.add(JsonObject(m))
+        out.add(withMid(o, mid))
     }
     return JsonArray(out)
 }
@@ -204,10 +209,7 @@ private fun normalizeIncoming(incoming: JsonArray, oldMsgs: JsonArray): JsonArra
             }
         }
         if (!seen.add(mid)) return@forEachIndexed
-        val m = LinkedHashMap<String, JsonElement>()
-        m["mid"] = JsonPrimitive(mid)
-        o.forEach { (k, v) -> if (k != "mid") m[k] = v }
-        out.add(JsonObject(m))
+        out.add(withMid(o, mid))
     }
     return JsonArray(out)
 }
@@ -502,7 +504,6 @@ private fun saveConversationDetailedLocked(
     val realId = id ?: nextHistoryIdLocked(indexEntriesLocked().mapNotNull {
         it.jsonObject["id"]?.jsonPrimitive?.longOrNull
     }.toSet())
-    val now = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(Date())
     val oldRaw = (existing?.get("messages") as? JsonArray) ?: JsonArray(emptyList())
     val oldMsgs = withMids(oldRaw)
     val oldDeleted = ((existing?.get("deleted_mids") as? JsonArray) ?: JsonArray(emptyList()))
@@ -515,7 +516,7 @@ private fun saveConversationDetailedLocked(
     val oldTitle = existing?.get("title")?.jsonPrimitive?.contentOrNull.orEmpty()
     val titleLocked = existing?.get("title_locked")?.jsonPrimitive?.booleanOrNull == true
     // 已经通过重命名接口定稿的标题，不允许迟到的旧消息快照覆盖。
-    val incomingTitle = title.trim()
+    val incomingTitle = title.trim().take(40)
     val effectiveTitle = when {
         titleLocked && oldTitle.isNotBlank() -> oldTitle
         incomingTitle.isBlank() || incomingTitle == "对话" || incomingTitle == "新对话" ->
@@ -525,13 +526,14 @@ private fun saveConversationDetailedLocked(
     val oldRev = existing?.get("rev")?.jsonPrimitive?.longOrNull ?: 0L
     val oldRevForCompare = if (existing == null) 0L else oldRev
     val changed = existing == null ||
-        oldMsgs.toString() != merged.toString() ||
+        oldMsgs != merged ||
         oldTitle != effectiveTitle ||
         deletedChanged
     if (existing != null && !changed) {
         // 完全幂等的重试：不刷新时间、不挪位置、不涨 rev。
         return SaveOutcome(realId, oldRev, created = false, changed = false, messages = merged)
     }
+    val now = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(Date())
     val newRev = if (existing == null) 1L else oldRev + 1L
     val m = LinkedHashMap<String, JsonElement>()
     existing?.forEach { (k, v) -> if (k !in setOf("id", "title", "time", "rev", "messages")) m[k] = v }

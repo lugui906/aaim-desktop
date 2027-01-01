@@ -45,7 +45,7 @@ window.AAIM_I18N = {
     "toolapi.clear": "清除工具 Key",
     "toolapi.hint": "可独立于对话模型配置搜索 / 图片搜索 / 网页抓取 API；留空沿用模型接口与 Key。DeepSeek 风格支持 /v1/tools/search、/v1/tools/fetch 与图片搜索（¥5/千次成功请求）。",
     "toolapi.keySet": "已设置工具 API Key（留空保持不变）",
-    "feat.title": "各功能模型", "feat.hint": "留空 = 跟随主模型；使用同一接口地址与 Key，只填模型名。",
+    "feat.heading": "各功能模型", "feat.hint": "留空 = 跟随主模型；使用同一接口地址与 Key，只填模型名。",
     "feat.follow": "跟随主模型", "feat.save": "保存功能模型",
     "feat.better_chat": "深度回答（BetterChat）",
     "feat.summary": "上下文摘要",
@@ -97,7 +97,7 @@ window.AAIM_I18N = {
     "toolapi.clear": "Clear tool key",
     "toolapi.hint": "Configure search / image search / web fetch independently of the chat model. DeepSeek style supports /v1/tools/search, /v1/tools/fetch and image search (CNY 5 / 1000 successful requests).",
     "toolapi.keySet": "Tool API key is set (leave blank to keep)",
-    "feat.title": "Per-feature models", "feat.hint": "Blank = follow main model. Uses the same endpoint and API key; enter model names only.",
+    "feat.heading": "Per-feature models", "feat.hint": "Blank = follow main model. Uses the same endpoint and API key; enter model names only.",
     "feat.follow": "Follow main model", "feat.save": "Save feature models",
     "feat.better_chat": "Deep answer (BetterChat)",
     "feat.summary": "Context summary",
@@ -149,7 +149,7 @@ window.AAIM_I18N = {
     "toolapi.clear": "ツール Key をクリア",
     "toolapi.hint": "検索 / 画像検索 / Web 取得をチャットモデルと別に設定できます。DeepSeek は /v1/tools/search・/v1/tools/fetch・画像検索対応（成功 1000 回あたり ¥5）。",
     "toolapi.keySet": "ツール API Key 設定済み（空欄なら保持）",
-    "feat.title": "機能別モデル", "feat.hint": "空欄 = メインモデルに従う。同じ接続先と API Key を使用し、モデル名のみ入力。",
+    "feat.heading": "機能別モデル", "feat.hint": "空欄 = メインモデルに従う。同じ接続先と API Key を使用し、モデル名のみ入力。",
     "feat.follow": "メインモデルに従う", "feat.save": "機能モデルを保存",
     "feat.better_chat": "深い回答（BetterChat）",
     "feat.summary": "コンテキスト要約",
@@ -201,7 +201,7 @@ window.AAIM_I18N = {
     "toolapi.clear": "Effacer la clé d’outils",
     "toolapi.hint": "Configurer la recherche / recherche d’images / extraction web indépendamment du modèle. DeepSeek prend en charge /v1/tools/search, /v1/tools/fetch et la recherche d’images (5 CNY / 1000 requêtes réussies).",
     "toolapi.keySet": "Clé API d’outils définie (vide pour conserver)",
-    "feat.title": "Modèles par fonction", "feat.hint": "Vide = suivre le modèle principal. Même point d’accès et clé API ; saisissez uniquement le nom du modèle.",
+    "feat.heading": "Modèles par fonction", "feat.hint": "Vide = suivre le modèle principal. Même point d’accès et clé API ; saisissez uniquement le nom du modèle.",
     "feat.follow": "Suivre le modèle principal", "feat.save": "Enregistrer les modèles",
     "feat.better_chat": "Réponse approfondie (BetterChat)",
     "feat.summary": "Résumé du contexte",
@@ -253,7 +253,7 @@ window.AAIM_I18N = {
     "toolapi.clear": "Borrar clave de herramientas",
     "toolapi.hint": "Configura búsqueda / búsqueda de imágenes / extracción web independientemente del modelo. DeepSeek admite /v1/tools/search, /v1/tools/fetch y búsqueda de imágenes (5 CNY / 1000 solicitudes exitosas).",
     "toolapi.keySet": "Clave de API de herramientas configurada (vacío para conservar)",
-    "feat.title": "Modelos por función", "feat.hint": "Vacío = seguir el modelo principal. Usa el mismo endpoint y clave API; escribe solo el nombre del modelo.",
+    "feat.heading": "Modelos por función", "feat.hint": "Vacío = seguir el modelo principal. Usa el mismo endpoint y clave API; escribe solo el nombre del modelo.",
     "feat.follow": "Seguir el modelo principal", "feat.save": "Guardar modelos por función",
     "feat.better_chat": "Respuesta profunda (BetterChat)",
     "feat.summary": "Resumen de contexto",
@@ -274,33 +274,28 @@ window.uiLang = function () {
     else if (window.config && window.config.ui_lang) v = String(window.config.ui_lang);
   } catch (e) { }
   v = v.trim().toLowerCase();
-  return window.AAIM_I18N[v] ? v : "zh";
+  return Object.hasOwn(window.AAIM_I18N, v) ? v : "zh";
 };
 
-window.i18nDict = function (lang) {
-  var base = (window.AAIM_I18N[lang] || {});
-  var ext = (window.AAIM_I18N_EXTRA && window.AAIM_I18N_EXTRA[lang]) || {};
-  var out = {};
-  Object.keys(base).forEach(function (k) { out[k] = base[k]; });
-  Object.keys(ext).forEach(function (k) { out[k] = ext[k]; });
-  return out;
-};
+function lookupI18n(lang, key) {
+  var extra = window.AAIM_I18N_EXTRA && window.AAIM_I18N_EXTRA[lang];
+  if (extra && Object.hasOwn(extra, key) && extra[key] != null) return extra[key];
+  var base = window.AAIM_I18N[lang];
+  if (base && Object.hasOwn(base, key) && base[key] != null) return base[key];
+  var zh = window.AAIM_I18N.zh;
+  return zh && Object.hasOwn(zh, key) ? zh[key] : undefined;
+}
 window.t = function (key) {
-  var lang = window.uiLang();
-  var d = window.i18nDict(lang);
-  return d[key] != null ? d[key] :
-    ((window.AAIM_I18N.zh && window.AAIM_I18N.zh[key]) || key);
+  return lookupI18n(window.uiLang(), key) ?? key;
 };
 
 window.applyI18n = function () {
   var lang = window.uiLang();
-  var dict = window.i18nDict(lang);
-  var zh = window.AAIM_I18N.zh || {};
   if (document.documentElement) document.documentElement.lang =
     ({ zh: "zh-CN", en: "en", ja: "ja", fr: "fr", es: "es" })[lang] || "zh-CN";
   document.querySelectorAll("[data-i18n]").forEach(function (el) {
     var k = el.getAttribute("data-i18n");
-    var v = dict[k] != null ? dict[k] : zh[k];
+    var v = lookupI18n(lang, k);
     if (v == null) return;
     // 只替换直接文本节点，绝不清空子元素（input / switch-track / svg 等滑块结构必须保留）。
     if (el.children && el.children.length) {
@@ -313,12 +308,12 @@ window.applyI18n = function () {
   });
   document.querySelectorAll("[data-i18n-ph]").forEach(function (el) {
     var k = el.getAttribute("data-i18n-ph");
-    var v = dict[k] != null ? dict[k] : zh[k];
+    var v = lookupI18n(lang, k);
     if (v != null) el.placeholder = v;
   });
   document.querySelectorAll("[data-i18n-title]").forEach(function (el) {
     var k = el.getAttribute("data-i18n-title");
-    var v = dict[k] != null ? dict[k] : zh[k];
+    var v = lookupI18n(lang, k);
     if (v != null) el.title = v;
   });
   var sel = document.getElementById("uiLang");
