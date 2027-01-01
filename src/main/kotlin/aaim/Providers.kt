@@ -108,6 +108,12 @@ object Providers {
             tools = true, vision = false, reasoning = true, search = false,
         ),
         ProviderInfo(
+            "4sapi", "4sAPI 中转站", "https://4sapi.org/v1",
+            listOf("gpt-6.2-sol", "deepseek-flash"),
+            "New-API 中转站：推理模型带工具时自动走 /v1/responses；不启用余额停止线，额度误报时继续发送。",
+            tools = true, vision = true, reasoning = true, search = false,
+        ),
+        ProviderInfo(
             "openrouter", "OpenRouter", "https://openrouter.ai/api/v1",
             listOf("openai/gpt-4o-mini", "anthropic/claude-3.7-sonnet", "deepseek/deepseek-r1"),
             "聚合平台，一个 Key 接多家；工具/视觉/思考都看底层模型。",
@@ -217,6 +223,15 @@ object Providers {
 
     fun resolve(baseUrl: String, model: String, providerId: String): ProviderInfo? =
         find(providerId) ?: infer(baseUrl, model)
+
+    /** 4sAPI（New-API 中转站）适配标记。 */
+    fun is4sApi(baseUrl: String): Boolean = baseUrl.contains("4sapi.org", true)
+
+    /** 4sAPI 上 GPT-6 / GPT-5 / o 系列推理模型带工具时 /chat/completions 会拒绝 reasoning_effort，须走 /v1/responses。 */
+    fun preferResponses(baseUrl: String, model: String): Boolean =
+        is4sApi(baseUrl) && Regex(
+            "gpt-6|gpt-5|(^|[/:])o[1345](-|$)", RegexOption.IGNORE_CASE
+        ).containsMatchIn(model)
 
     fun isOpenAiReasoning(model: String): Boolean {
         val m = model.lowercase()

@@ -169,6 +169,9 @@ class Agent(@Volatile var cfg: Config) {
     private fun responsesKey(model: String): String =
         cfg.baseUrl.trim().trimEnd('/') + "|" + model.lowercase()
 
+    private fun useResponses(model: String): Boolean =
+        responsesModels.contains(responsesKey(model)) || Providers.preferResponses(cfg.baseUrl, model)
+
     private fun reasoningEffortFor(model: String): String {
         val official = cfg.baseUrl.contains("api.openai.com", true)
         return if (cfg.thinkLevel != "off") cfg.thinkLevel
@@ -284,14 +287,16 @@ class Agent(@Volatile var cfg: Config) {
 
     /** 流式模型：文字边生成边显示，首字延迟低很多。 */
     private fun buildStreamingModel(modelName: String = cfg.model): StreamingChatModel? = runCatching {
-        if (responsesModels.contains(responsesKey(modelName))) {
+        if (useResponses(modelName)) {
             val r = dev.langchain4j.model.openai.OpenAiResponsesStreamingChatModel.builder()
                 .baseUrl(cfg.baseUrl.trim().trimEnd('/'))
                 .apiKey(cfg.apiKey)
                 .modelName(modelName)
                 .maxOutputTokens(cfg.maxTokens.coerceIn(16, 128_000))
-            val effort = reasoningEffortFor(modelName)
-            if (effort != "off") runCatching { r.reasoningEffort(effort) }
+            // 4sAPI /v1/responses 支持 low/medium/high/xhigh/max（不支持 minimal）。
+            val effort = if (cfg.thinkLevel in setOf("low", "medium", "high", "xhigh", "max"))
+                cfg.thinkLevel else "low"
+            runCatching { r.reasoningEffort(effort) }
             return@runCatching r.build()
         }
         val b = OpenAiStreamingChatModel.builder()
@@ -956,7 +961,7 @@ class Agent(@Volatile var cfg: Config) {
                     })
                 }))
                 send(turn, emit, "\n")
-                streaming = if (cfg.stream || responsesModels.contains(responsesKey(turnModel)))
+                streaming = if (cfg.stream || useResponses(turnModel))
                     withContext(Dispatchers.IO) { buildStreamingModel(turnModel) } else null
                 try {
                     val outcome = if (streaming != null) {
@@ -968,7 +973,7 @@ class Agent(@Volatile var cfg: Config) {
                             // 那只会对同一个 HTML 页面重复报错一次。
                             if (isHtmlResponseError(t) || isReasoningEffortToolsError(t) ||
                                 isQuotaInsufficientError(t) ||
-                                responsesModels.contains(responsesKey(turnModel)) || isRetryableModelError(t)
+                                useResponses(turnModel) || isRetryableModelError(t)
                             ) throw t
                             // 个别接口不支持流式：退回同步（新客户端）
                             RequestLog.log(req, turn.sid, turnModel, "sync-fallback")
@@ -1004,7 +1009,7 @@ class Agent(@Volatile var cfg: Config) {
                     // 按服务商提示自动切到 /v1/responses 流式重试，工具与推理都保留。
                     if (isReasoningEffortToolsError(t)) {
                         val key = responsesKey(turnModel)
-                        if (responsesModels.add(key)) {
+                        if (!useResponses(turnModel) && responsesModels.add(key)) {
                             notice(turn, emit, "warn",
                                 "当前接口不支持 /v1/chat/completions 同时传 reasoning_effort 与工具；" +
                                     "已按接口提示自动切换到 /v1/responses 重试。")

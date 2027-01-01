@@ -52,6 +52,11 @@ object Quota {
         val provider = p?.id ?: inferProvider(cfg.baseUrl)
         val base = cfg.baseUrl.trim().trimEnd('/')
         if (base.isBlank()) return Result(false, provider, "还没有配置接口地址")
+        if (Providers.is4sApi(base)) {
+            return Result(false, "4sapi",
+                "4sAPI 中转站不提供统一余额查询接口，请以中转站后台为准；" +
+                    "非 DeepSeek 接口不启用余额停止线，请求照常发送。")
+        }
 
         val candidates = when (provider) {
             "deepseek" -> listOf(
