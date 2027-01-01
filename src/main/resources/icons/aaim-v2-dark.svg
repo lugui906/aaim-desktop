@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="104" height="104" viewBox="0 0 104 104"
+     role="img" aria-labelledby="title">
+  <title id="title">Aaim</title>
+  <!-- 从原字标 SVG 裁掉右侧文字，仅保留独立 A 图标（浅色界面使用） -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M18 79 45 31 Q52 19 59 31 L86 79"
+          stroke="#F2F6FF" stroke-width="11"/>
+    <path d="M43 79 51 65 Q54 60 60 60 H63"
+          stroke="#6F97FF" stroke-width="10"/>
+  </g>
+</svg>
