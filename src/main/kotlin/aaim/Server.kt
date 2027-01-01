@@ -119,6 +119,7 @@ fun Application.module(agent: Agent, store: Store) {
                 put("ui_lang", agent.cfg.uiLang)
                 put("unlimited_mode", agent.cfg.unlimitedMode)
                 put("unlimited_consent_at", agent.cfg.unlimitedConsentAt)
+                put("feature_models", JsonObject(agent.cfg.featureModels.mapValues { JsonPrimitive(it.value) }))
                 put("ui_tool_preview_chars", agent.cfg.uiToolPreviewChars)
                 put("compact_old_reads", agent.cfg.compactOldReads)
                 put("compact_old_reads_chars", agent.cfg.compactOldReadsChars)
@@ -636,7 +637,8 @@ fun Application.module(agent: Agent, store: Store) {
                 agent.complete(
                     "你负责给对话起标题。只输出一个 4-12 个字的简短中文标题；" +
                         "不要引号、标点、解释或前缀。",
-                    "给下面这段用户消息起标题：\n\n$text"
+                    "给下面这段用户消息起标题：\n\n$text",
+                    "title",
                 ).lineSequence().firstOrNull().orEmpty()
                     .trim()
                     .trim('"', '“', '”', '\'', '‘', '’', '`')
@@ -674,7 +676,8 @@ fun Application.module(agent: Agent, store: Store) {
                         "不要编号、引号、解释，每行一条。",
                     if (recent.isEmpty()) "生成 4 条推荐任务。"
                     else "用户最近聊过：" + recent.joinToString("、") +
-                        "\n据此生成 4 条新的推荐任务，不要重复这些标题。"
+                        "\n据此生成 4 条新的推荐任务，不要重复这些标题。",
+                    "suggestions",
                 )
             } catch (e: Exception) {
                 AimLog.error("suggestions.error", "msg" to (e.message ?: ""))
@@ -927,7 +930,7 @@ fun Application.module(agent: Agent, store: Store) {
                 "req_log", "tool_out_chars", "strip_hist_thinking", "price_decimals",
                 "cost_currency", "usd_cny_rate", "ui_lang",
                 "ui_tool_preview_chars",
-                "unlimited_mode",
+                "unlimited_mode", "feature_models",
                 "compact_old_reads", "compact_old_reads_chars",
                 "thin_old_tools", "thin_full_turns", "thin_compact_turns",
             )
@@ -942,6 +945,22 @@ fun Application.module(agent: Agent, store: Store) {
                     else -> k
                 }
                 update[key] = v
+            }
+            // 各功能模型：只接受白名单 key，值去空白，空串表示跟随主模型。
+            update["feature_models"]?.let { el ->
+                val obj = el as? JsonObject
+                if (obj == null) {
+                    update.remove("feature_models")
+                } else {
+                    val clean = LinkedHashMap<String, JsonElement>()
+                    obj.forEach { (k, v) ->
+                        if (k in FEATURE_MODEL_KEYS) {
+                            val m = v.jsonPrimitive.contentOrNull?.trim().orEmpty()
+                            if (m.isNotBlank()) clean[k] = JsonPrimitive(m.take(120))
+                        }
+                    }
+                    update["feature_models"] = JsonObject(clean)
+                }
             }
             // 价格小数位数：规整到 0–8 的整数
             update["price_decimals"]?.let { el ->
@@ -1749,6 +1768,7 @@ fun Application.module(agent: Agent, store: Store) {
                 agent.complete(
                     "你负责维护用户的长期记忆。只输出最多 5 条 Markdown 列表，每条不超过 80 字；只记长期稳定的用户偏好、环境事实、正在做的项目状态。不要复述对话、命令输出、文件全文或临时任务；没有值得记的就输出空。",
                     "最近的对话（最近 $minutes 分钟范围内优先）：\n" + sb.toString(),
+                    "memory",
                 )
             }.getOrElse {
                 call.respond(buildJsonObject { put("ok", false); put("error", it.message ?: "模型调用失败") })
@@ -2408,6 +2428,7 @@ private suspend fun summarizeHistoryMemory(agent: Agent, store: Store, minutes: 
     val summary = agent.complete(
         "你负责维护用户的长期记忆。只输出 3–8 条 Markdown 列表，记录对话里值得长期保留的用户偏好、环境事实、正在做的项目；没有就输出空。不要复述整段对话。",
         "最近的对话（最近 $minutes 分钟范围内优先）：\n" + sb.toString(),
+        "memory",
     ).trim()
     if (summary.isBlank()) return false
     Memory.appendSummary(summary)

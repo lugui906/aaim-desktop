@@ -85,7 +85,7 @@ class Agent(@Volatile var cfg: Config) {
     private val tools = Tools(cfg, platform)
 
     /** 子 agent：巨型任务的分工执行者，共享同一套工具。 */
-    private val subAgents = SubAgents({ cfg }, tools) { buildModel() }
+    private val subAgents = SubAgents({ cfg }, tools) { buildModel(cfg.modelFor("subagent")) }
 
     /**
      * 上下文压缩状态，**按会话（sid）分开存**。
@@ -207,7 +207,8 @@ class Agent(@Volatile var cfg: Config) {
         val idleMin = cfg.root["costlab_idle"]?.jsonPrimitive?.intOrNull ?: 30
         if (idleMin <= 0) return
         val now = System.currentTimeMillis()
-        val model = runCatching { buildModel() }.getOrNull() ?: return
+        val summaryModelName = cfg.modelFor("summary")
+        val model = runCatching { buildModel(summaryModelName) }.getOrNull() ?: return
         lastHistory.keys.toList().forEach { sid ->
             if (running.get() || sid in idleCompressing) return@forEach
             val last = lastActivity[sid] ?: return@forEach
@@ -227,8 +228,8 @@ class Agent(@Volatile var cfg: Config) {
                 val after = ContextCompress.countTokens(r.messages) + ContextCompress.countText(r.summary)
                 CostLab.recordSummary(sid, (before - after).coerceAtLeast(0).toLong())
                 if (r.summaryIn > 0 || r.summaryOut > 0) {
-                    CostLab.recordCall(sid, r.summaryIn, r.summaryOut, 0, r.summaryIn, cfg.model)
-                    Pricing.costCny(cfg.model, r.summaryIn, r.summaryOut, 0)?.let { CostLab.recordCny(sid, it) }
+                    CostLab.recordCall(sid, r.summaryIn, r.summaryOut, 0, r.summaryIn, summaryModelName)
+                    Pricing.costCny(summaryModelName, r.summaryIn, r.summaryOut, 0)?.let { CostLab.recordCny(sid, it) }
                 }
                 AimLog.info("costlab.idle", "sid" to sid, "before" to before, "after" to after)
             } catch (e: Exception) {
@@ -242,15 +243,16 @@ class Agent(@Volatile var cfg: Config) {
     }
 
     /** 一次性补全（记忆更新等后台任务用，不进入对话历史）。 */
-    suspend fun complete(system: String, user: String): String {
+    suspend fun complete(system: String, user: String, feature: String = "main"): String {
         val problem = cfg.problem()
         if (problem != null) throw IllegalStateException(problem)
+        val featureModel = cfg.modelFor(feature)
         // 后台摘要不需要深度思考，用普通模型，避免一次记忆更新等几分钟
         val summaryModel = withContext(Dispatchers.IO) {
             OpenAiChatModel.builder()
                 .baseUrl(cfg.baseUrl.trim().trimEnd('/'))
                 .apiKey(cfg.apiKey)
-                .modelName(cfg.model)
+                .modelName(featureModel)
                 .timeout(Duration.ofMinutes(2))
                 .temperature(0.2)
                 .maxTokens(2048)
@@ -259,7 +261,7 @@ class Agent(@Volatile var cfg: Config) {
         val completeReq = ChatRequest.builder()
             .messages(SystemMessage.from(system), UserMessage.from(user))
             .build()
-        RequestLog.log(completeReq, "", cfg.model, "complete")
+        RequestLog.log(completeReq, "", featureModel, "complete")
         val resp = withContext(Dispatchers.IO) {
             summaryModel.chat(completeReq)
         }
@@ -267,17 +269,17 @@ class Agent(@Volatile var cfg: Config) {
     }
 
     /** 流式模型：文字边生成边显示，首字延迟低很多。 */
-    private fun buildStreamingModel(): StreamingChatModel? = runCatching {
+    private fun buildStreamingModel(modelName: String = cfg.model): StreamingChatModel? = runCatching {
         val b = OpenAiStreamingChatModel.builder()
             .baseUrl(cfg.baseUrl.trim().trimEnd('/'))
             .apiKey(cfg.apiKey)
-            .modelName(cfg.model)
+            .modelName(modelName)
                 .timeout(Duration.ofMinutes(5))
-        val oReason = Providers.isOpenAiReasoning(cfg.model)
+        val oReason = Providers.isOpenAiReasoning(modelName)
         if (oReason) b.maxCompletionTokens(cfg.maxTokens) else b.maxTokens(cfg.maxTokens)
         if (!oReason) b.temperature(0.2)
-        val p = Providers.resolve(cfg.baseUrl, cfg.model, cfg.provider)
-        if (cfg.thinkLevel != "off" && Providers.supportsReasoning(p, cfg.model)) {
+        val p = Providers.resolve(cfg.baseUrl, modelName, cfg.provider)
+        if (cfg.thinkLevel != "off" && Providers.supportsReasoning(p, modelName)) {
             runCatching { b.reasoningEffort(cfg.thinkLevel) }
             // returnThinking 只控制本地是否解析 reasoning_content 增量；
             // sendThinking(true) 才会在后续请求里把 assistant.thinking 作为 reasoning_content 带回。
@@ -441,17 +443,17 @@ class Agent(@Volatile var cfg: Config) {
         return StreamOutcome(resp, streamed.get(), thinking.toString(), thinkingLive.get(), genIds.toMap())
     }
 
-    private fun buildModel(): ChatModel {
+    private fun buildModel(modelName: String = cfg.model): ChatModel {
         val b = OpenAiChatModel.builder()
             .baseUrl(cfg.baseUrl.trim().trimEnd('/'))
             .apiKey(cfg.apiKey)
-            .modelName(cfg.model)
+            .modelName(modelName)
                 .timeout(Duration.ofMinutes(5))
-        val oReason = Providers.isOpenAiReasoning(cfg.model)
+        val oReason = Providers.isOpenAiReasoning(modelName)
         if (oReason) b.maxCompletionTokens(cfg.maxTokens) else b.maxTokens(cfg.maxTokens)
         if (!oReason) b.temperature(0.2)
-        val p = Providers.resolve(cfg.baseUrl, cfg.model, cfg.provider)
-        if (cfg.thinkLevel != "off" && Providers.supportsReasoning(p, cfg.model)) {
+        val p = Providers.resolve(cfg.baseUrl, modelName, cfg.provider)
+        if (cfg.thinkLevel != "off" && Providers.supportsReasoning(p, modelName)) {
             runCatching { b.reasoningEffort(cfg.thinkLevel) }
             runCatching { b.returnThinking(true) }
         }
@@ -465,6 +467,9 @@ class Agent(@Volatile var cfg: Config) {
         voice: Boolean = false,
         emit: (String) -> Boolean,
     ) {
+        val turnFeature = if (AutomationContext.forTurn(turn.id) != null) "automation" else "main"
+        val turnModel = cfg.modelFor(turnFeature)
+        val summaryModelName = cfg.modelFor("summary")
         if (cfg.problem() != null) {
             notice(turn, emit, "warn", "**配置未完成：${cfg.problem()}**。请编辑 ${cfg.path} 填好 base_url / api_key / model。")
             return
@@ -504,7 +509,7 @@ class Agent(@Volatile var cfg: Config) {
             // 猜窗口是万不得已的兜底：名字对不上实际情况时，猜大了压缩不触发、
             // 请求被服务端 400；猜小了动不动就压缩，界面上反复冒出「已压缩」。
             val ctxWindow = cfg.contextWindow.takeIf { it > 0 }
-                ?: Providers.contextWindow(cfg.model, cfg.provider)
+                ?: Providers.contextWindow(turnModel, cfg.provider)
             val windowFromConfig = cfg.contextWindow > 0
             val budget = ContextCompress.budget(ctxWindow, cfg.maxTokens)
             // 插件可以在每轮开始前根据当前用户输入追加 system 指令；
@@ -568,7 +573,7 @@ class Agent(@Volatile var cfg: Config) {
             val compressed = if (ctxOn) {
                 val prior = synchronized(ctxStates) { ctxStates[turn.sid] }
                 val r = ContextCompress.maybeCompress(
-                    withContext(Dispatchers.IO) { buildModel() }, historyForCtx, prior,
+                    withContext(Dispatchers.IO) { buildModel(summaryModelName) }, historyForCtx, prior,
                     budgetTokens = budget, fixedTokens = fixedTokens,
                     triggerRatio = if (labOn())
                         (cfg.root["costlab_compress_ratio"]?.jsonPrimitive?.intOrNull ?: 65)
@@ -605,8 +610,8 @@ class Agent(@Volatile var cfg: Config) {
             // 摘要调用本身也消耗真实 token（之前漏计）；计入本会话费用与统计。
             if (compressed.summaryIn > 0 || compressed.summaryOut > 0) {
                 val si = compressed.summaryIn; val so = compressed.summaryOut
-                CostLab.recordCall(turn.sid, si, so, 0, si, cfg.model)
-                val scny = Pricing.costCny(cfg.model, si, so, 0)
+                CostLab.recordCall(turn.sid, si, so, 0, si, summaryModelName)
+                val scny = Pricing.costCny(summaryModelName, si, so, 0)
                 if (scny != null && scny > 0.0) {
                     turnCny += scny
                     CostLab.recordCny(turn.sid, scny)
@@ -697,7 +702,7 @@ class Agent(@Volatile var cfg: Config) {
             }
             val lastUser = histMsgs.indexOfLast { it.role == "user" }
             val thinkActive = cfg.thinkLevel != "off" &&
-                Providers.supportsReasoning(Providers.resolve(cfg.baseUrl, cfg.model, cfg.provider), cfg.model)
+                Providers.supportsReasoning(Providers.resolve(cfg.baseUrl, turnModel, cfg.provider), turnModel)
             // 成本控制：前几轮历史里的思考只保留本地展示，发送给模型时压成一行占位。
             // 当前回合内工具链新产生的思考仍然完整回传（DeepSeek 同链要求原样带回）。
             // 若接口仍要求旧轮完整 reasoning_content，会在 catch 里自动恢复完整版本重试。
@@ -825,11 +830,11 @@ class Agent(@Volatile var cfg: Config) {
                     ?.inputTokensDetails()?.cachedTokens()?.toLong()
                 val cachedN = providerCached?.coerceIn(0L, inN) ?: cachePrefixTokens.coerceIn(0L, inN)
                 CostLab.recordCall(
-                    turn.sid, inN, outN, cachePrefixTokens, naiveInputTokens.toLong(), cfg.model,
+                    turn.sid, inN, outN, cachePrefixTokens, naiveInputTokens.toLong(), turnModel,
                     cachedTokens = providerCached,
                 )
                 val hitRate = if (inN > 0L) cachedN * 100.0 / inN else 0.0
-                val cny = Pricing.costCny(cfg.model, inN, outN, cachedN)
+                val cny = Pricing.costCny(turnModel, inN, outN, cachedN)
                 if (cny != null && cny > 0.0) {
                     turnCny += cny
                     CostLab.recordCny(turn.sid, cny)
@@ -920,7 +925,7 @@ class Agent(@Volatile var cfg: Config) {
                     })
                 }))
                 send(turn, emit, "\n")
-                streaming = if (cfg.stream) withContext(Dispatchers.IO) { buildStreamingModel() } else null
+                streaming = if (cfg.stream) withContext(Dispatchers.IO) { buildStreamingModel(turnModel) } else null
                 try {
                     val outcome = if (streaming != null) {
                         try {
@@ -930,12 +935,12 @@ class Agent(@Volatile var cfg: Config) {
                             // 网络/限流错误交给外层统一退避重试，不要立刻再发一次同步请求。
                             if (isRetryableModelError(t)) throw t
                             // 个别接口不支持流式：退回同步（新客户端）
-                            RequestLog.log(req, turn.sid, cfg.model, "sync-fallback")
-                            StreamOutcome(withContext(Dispatchers.IO) { buildModel().chat(req) }, false, "")
+                            RequestLog.log(req, turn.sid, turnModel, "sync-fallback")
+                            StreamOutcome(withContext(Dispatchers.IO) { buildModel(turnModel).chat(req) }, false, "")
                         }
                     } else {
-                        RequestLog.log(req, turn.sid, cfg.model, "sync")
-                        StreamOutcome(withContext(Dispatchers.IO) { buildModel().chat(req) }, false, "")
+                        RequestLog.log(req, turn.sid, turnModel, "sync")
+                        StreamOutcome(withContext(Dispatchers.IO) { buildModel(turnModel).chat(req) }, false, "")
                     }
                     resp = outcome.resp
                     textStreamed = outcome.textStreamed
@@ -1000,8 +1005,8 @@ class Agent(@Volatile var cfg: Config) {
                         }
                         msgs.clear(); msgs.addAll(rebuilt)
                         req = ChatRequest.builder().messages(msgs).toolSpecifications(specs).build()
-                        RequestLog.log(req, turn.sid, cfg.model, "sync-noimage")
-                        resp = withContext(Dispatchers.IO) { buildModel().chat(req) }
+                        RequestLog.log(req, turn.sid, turnModel, "sync-noimage")
+                        resp = withContext(Dispatchers.IO) { buildModel(turnModel).chat(req) }
                     } else {
                         throw t
                     }
@@ -1017,8 +1022,8 @@ class Agent(@Volatile var cfg: Config) {
                 if (!textStreamed && ai.text().isNullOrBlank() &&
                     ai.toolExecutionRequests().isNullOrEmpty() && streaming != null
                 ) {
-                    RequestLog.log(req, turn.sid, cfg.model, "sync-retry")
-                    val syncResp = withContext(Dispatchers.IO) { buildModel().chat(req) }
+                    RequestLog.log(req, turn.sid, turnModel, "sync-retry")
+                    val syncResp = withContext(Dispatchers.IO) { buildModel(turnModel).chat(req) }
                     val syncAi = syncResp.aiMessage()
                     if (syncAi != null) {
                         resp = syncResp
