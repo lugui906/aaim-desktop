@@ -1,5 +1,11 @@
 # Aaim 更新日志
 
+## 1.4.92
+
+- **防止中转站以「额度不足」作祟**：余额停止线只对 DeepSeek 官方接口（`api.deepseek.com`）生效；非 DeepSeek / 中转站接口不再因缓存余额或误报预先拦截，且收到 `insufficient / quota / balance / 余额不足` 错误时仍自动继续发送一次，只有真实持续拒绝才给出明确提示。
+- 设置 → 接口与密钥 → 余额停止线新增说明；Android 1.1.03 同步实现。
+
+
 ## 1.4.91
 
 - **修复中转站 `gpt-6.2-sol` 等模型「Function tools with reasoning_effort are not supported in /v1/chat/completions」**：按接口提示自动切换到 `/v1/responses` 流式接口重试，保留全部工具与推理能力；已在 `4sapi.org` 上实测自动切换成功并返回回答。若 `/v1/responses` 也失败，显示可读排查提示。
