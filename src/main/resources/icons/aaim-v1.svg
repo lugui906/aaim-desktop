@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="128" height="128" viewBox="0 0 128 128"
+     role="img" aria-labelledby="title">
+  <title id="title">Aaim</title>
+
+  <defs>
+    <linearGradient id="base" x1="18" y1="8" x2="109" y2="121"
+                    gradientUnits="userSpaceOnUse">
+      <stop stop-color="#3858E8"/>
+      <stop offset=".52" stop-color="#263CC0"/>
+      <stop offset="1" stop-color="#141F69"/>
+    </linearGradient>
+    <radialGradient id="light" cx="44" cy="9" r="90"
+                    gradientUnits="userSpaceOnUse">
+      <stop stop-color="#B9C8FF" stop-opacity=".32"/>
+      <stop offset="1" stop-color="#B9C8FF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="32" y1="6" x2="94" y2="122"
+                    gradientUnits="userSpaceOnUse">
+      <stop stop-color="#D0DDFF" stop-opacity=".64"/>
+      <stop offset=".56" stop-color="#8B9DFF" stop-opacity=".15"/>
+      <stop offset="1" stop-color="#090F40" stop-opacity=".65"/>
+    </linearGradient>
+    <linearGradient id="mark" x1="43" y1="31" x2="82" y2="96"
+                    gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#DDE8FF"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 透明外缘与内侧高光 -->
+  <rect x="5" y="5" width="118" height="118" rx="30" fill="url(#base)"/>
+  <rect x="5" y="5" width="118" height="118" rx="30" fill="url(#light)"/>
+  <rect x="6" y="6" width="116" height="116" rx="29"
+        fill="none" stroke="url(#rim)" stroke-width="2"/>
+
+  <!-- A 的右腿在箭头通过的位置断开 -->
+  <g fill="none" stroke="url(#mark)" stroke-width="12"
+     stroke-linecap="round" stroke-linejoin="round">
+    <path d="M29 94 58 38 Q64 26 70 38 L77 51"/>
+    <path d="M94 85 99 94"/>
+  </g>
+
+  <!-- 水平箭头取代横杠，箭头和字母使用同一色阶 -->
+  <path d="M43 63 H81 V56 Q81 54 83 55 L101 66
+           Q104 68 101 70 L83 81 Q81 82 81 80 V73 H43 Z"
+        fill="url(#mark)"/>
+</svg>

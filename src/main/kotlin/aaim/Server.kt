@@ -52,6 +52,7 @@ private fun restoreFullReadOutput(raw: String, toolName: String?): String? {
 
 fun Application.module(agent: Agent, store: Store) {
     install(ContentNegotiation) { json() }
+    TaskbarIcon.syncFromConfig(agent.cfg)
     routing {
         // ---- 首次运行标记（用文件，不占启动时间；前端空闲时再查） ----
         get("/api/onboarded") {
@@ -79,6 +80,34 @@ fun Application.module(agent: Agent, store: Store) {
                 put("ok", ok)
                 if (!ok) put("error", "下载链接无效或无法打开")
             })
+        }
+
+        // ---- 任务栏图标两版切换 ----
+        get("/api/icon") {
+            val v = agent.cfg.taskbarIcon
+            call.respond(buildJsonObject {
+                put("version", v)
+                put("versions", buildJsonArray {
+                    add(buildJsonObject { put("id", TaskbarIcon.V1); put("label", "蓝色渐变（旧版）") })
+                    add(buildJsonObject { put("id", TaskbarIcon.V2); put("label", "线稿 A（新版）") })
+                })
+            })
+        }
+        get("/api/icon/png") {
+            val v = TaskbarIcon.normalize(call.request.queryParameters["v"])
+            call.response.header("Cache-Control", "no-store")
+            call.respondBytes(TaskbarIcon.png(v), ContentType.Image.PNG)
+        }
+        post("/api/icon") {
+            val o = runCatching {
+                Json.parseToJsonElement(call.receiveText()) as JsonObject
+            }.getOrNull() ?: JsonObject(emptyMap())
+            val raw = o["version"]?.jsonPrimitive?.contentOrNull
+                ?: o["v"]?.jsonPrimitive?.contentOrNull
+                ?: ""
+            val applied = TaskbarIcon.apply(raw)
+            agent.cfg.save(mapOf("taskbar_icon" to JsonPrimitive(applied)))
+            call.respond(buildJsonObject { put("ok", true); put("version", applied) })
         }
 
         // ---- 最小兼容层：让复用过来的 GUI 能启动 ----
@@ -117,6 +146,7 @@ fun Application.module(agent: Agent, store: Store) {
                 put("cost_currency", agent.cfg.costCurrency)
                 put("usd_cny_rate", agent.cfg.usdCnyRate)
                 put("ui_lang", agent.cfg.uiLang)
+                put("taskbar_icon", agent.cfg.taskbarIcon)
                 put("unlimited_mode", agent.cfg.unlimitedMode)
                 put("unlimited_consent_at", agent.cfg.unlimitedConsentAt)
                 put("feature_models", JsonObject(agent.cfg.featureModels.mapValues { JsonPrimitive(it.value) }))
@@ -933,7 +963,7 @@ fun Application.module(agent: Agent, store: Store) {
                 "web_api_key", "image_gen_base", "image_gen_key", "image_gen_model", "image_gen_size",
                 "think_level", "better_chat_enabled", "chat_mode", "tts_engine",
                 "req_log", "tool_out_chars", "strip_hist_thinking", "price_decimals",
-                "cost_currency", "usd_cny_rate", "ui_lang",
+                "cost_currency", "usd_cny_rate", "ui_lang", "taskbar_icon",
                 "ui_tool_preview_chars",
                 "unlimited_mode", "feature_models",
                 "compact_old_reads", "compact_old_reads_chars",
@@ -995,6 +1025,7 @@ fun Application.module(agent: Agent, store: Store) {
             }
             if (update.isNotEmpty()) {
                 agent.cfg.save(update)
+                update["taskbar_icon"]?.jsonPrimitive?.contentOrNull?.let { TaskbarIcon.apply(it) }
                 agent.reload()
                 if (agent.cfg.balanceStop > 0.0) Quota.refreshAsync(agent.cfg)
             }
