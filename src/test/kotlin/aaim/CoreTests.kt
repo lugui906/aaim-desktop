@@ -5,7 +5,7 @@ import java.io.File
 
 /**
  * 零外部依赖的核心逻辑自测（./gradlew selfTest，离线可跑）。
- * 覆盖：渐进式历史精简与前缀缓存稳定性、官方峰谷定价、输出落盘与界面预览、配置默认值。
+ * 覆盖历史精简、上下文压缩、会话保存、计价、工具输出和配置默认值。
  */
 object CoreTests {
     private var passed = 0
@@ -33,6 +33,8 @@ object CoreTests {
         System.setProperty("user.home", tmp.absolutePath)
         try {
             testHistoryThinner()
+            testContextPlan()
+            testConversationSave(File(tmp, "store"))
             testPricing()
             testToolOutput()
             testConfig()
@@ -66,6 +68,57 @@ object CoreTests {
         // 纪元内新增轮次不改变任何旧消息，只在纪元切换那一轮改一个纪元
         val thin13 = HistoryThinner.thin(history(13), 2, 5)
         check(thin13.take(thin12.size) == thin12, "纪元内新增一轮时旧前缀必须逐字不变")
+    }
+
+    private fun testContextPlan() {
+        val history = List(12) { HistMsg("user", "context message $it") }
+        val headTokens = ContextCompress.countTokens(history.take(3))
+        val prior = ContextCompress.CompressState(3, headTokens, "旧摘要")
+        val plan = ContextCompress.plan(history, prior, 1000, fixedTokens = 10, triggerTokens = -1)
+        check(plan.base == 3 && plan.summary == prior.summary && !plan.needsSummary,
+            "关闭自动压缩时仍应复用已有摘要")
+        check(plan.used == 10 + ContextCompress.countTokens(history.drop(3)) +
+            ContextCompress.countText(prior.summary), "复用摘要后只统计剩余历史和摘要")
+        val compressed = ContextCompress.plan(history, null, 100, keepRecent = 3)
+        check(compressed.dropFrom == 0 && compressed.dropTo == 9,
+            "超过预算时应从尾部保留至少三条消息")
+        check(ContextCompress.fingerprint(history, 20) == "20:${ContextCompress.countTokens(history)}",
+            "指纹前缀长度超过历史条数时应只统计已有消息")
+    }
+
+    private fun testConversationSave(dir: File) {
+        val store = Store(dir)
+        val title = "长标题".repeat(20)
+        val full = buildJsonObject {
+            put("mid", "reply")
+            put("role", "assistant")
+            put("content", "完整回答")
+            putJsonArray("segs") { add(JsonPrimitive("完整片段")) }
+            putJsonObject("usage") { put("output", 10) }
+        }
+        fun snapshot(vararg messages: JsonObject) = JsonArray(messages.toList())
+        val created = store.saveConversationDetailed(null, title, snapshot(full), null, emptySet())
+        check(created.created && created.changed && created.rev == 1L, "首次保存应建立会话")
+        val retry = store.saveConversationDetailed(created.id, title,
+            snapshot(JsonObject(full.entries.reversed().associate { it.key to it.value })), created.rev, emptySet())
+        check(!retry.changed && retry.rev == created.rev, "长标题和仅改变 JSON 字段顺序的重试不应写盘")
+        val lessComplete = listOf(
+            JsonObject(full + ("content" to JsonPrimitive("完整"))),
+            JsonObject(full + ("segs" to JsonArray(emptyList()))),
+            JsonObject(full - "usage"),
+        )
+        for (msg in lessComplete) {
+            val stale = store.saveConversationDetailed(created.id, title, snapshot(msg), created.rev, emptySet())
+            check(!stale.changed && stale.messages == snapshot(full), "旧快照不应覆盖更完整的回答")
+        }
+        val updated = JsonObject(full + ("content" to JsonPrimitive("修订回答")))
+        val tied = store.saveConversationDetailed(created.id, title, snapshot(updated), created.rev, emptySet())
+        check(tied.changed && tied.rev == created.rev + 1 && tied.messages == snapshot(updated),
+            "完整度相同但内容不同的更新应保存")
+        val deleted = store.saveConversationDetailed(created.id, title, snapshot(updated), tied.rev, setOf("reply"))
+        check(deleted.changed && deleted.messages.isEmpty(), "显式删除应清除消息")
+        val replay = store.saveConversationDetailed(created.id, title, snapshot(full), created.rev, emptySet())
+        check(!replay.changed && replay.rev == deleted.rev && replay.messages.isEmpty(), "重放旧快照不应恢复已删除消息")
     }
 
     private fun testPricing() {
