@@ -1,5 +1,10 @@
 # Aaim 更新日志
 
+## 1.4.84
+
+- **GPT / OpenAI 推理模型思考过程**：GPT-5 / o1 / o3 / o4 系列即使全局思考档位为 `off` 也自动开启 `reasoning_effort=medium` 并启用 `returnThinking`/`sendThinking`，流式响应中的 `reasoning_content` 会作为思考过程显示并在后续轮次回传（不再出现「GPT 模型没有思考过程」）。
+- **Android 1.0.94 对齐桌面近 10 项改动**：多语言界面（中/英/日/法/西）与开关滑块保护、图片附件只显示图片、去掉操作过程右侧统计、完整工具结果、任务标记协议与隐藏、每功能独立模型、BetterChat 通用 OpenAI 兼容厂商并删除思考纪律提示词、独立工具 API 设置面板、无限模式+责任声明、DeepSeek 图片搜索 `imageSearch`；Android 同步支持 GPT 推理模型默认思考。
+
 ## 1.4.83
 
 - **每个功能可单独设置模型**：设置 → 模型新增「各功能模型」：深度回答 BetterChat、上下文摘要、长期记忆更新、对话标题、首页推荐、子 Agent、心跳/自动化 7 项均可独立指定模型（留空跟随主模型，共用当前接口地址与 Key）。后端配置 `feature_models`，Agent 主循环/BetterChat/摘要/记忆/标题/推荐/子 Agent/自动化分别按功能取模型并正确计费。
