@@ -86,22 +86,28 @@ fun Application.module(agent: Agent, store: Store) {
         // ---- 任务栏图标两版切换 + 深浅主题自动适配 ----
         get("/api/icon") {
             val setting = agent.cfg.taskbarIcon
+            val dark = TaskbarIcon.isDark()
             val applied = TaskbarIcon.applyConfigured(agent.cfg)
             call.respond(buildJsonObject {
                 put("version", applied)
                 put("setting", setting)
-                put("dark", TaskbarIcon.isDark())
+                put("design", applied.substringBefore('-'))
+                put("theme", if (dark) "dark" else "light")
+                put("dark", dark)
+                put("variants", buildJsonArray {
+                    listOf("v1-dark", "v1-light", "v2-dark", "v2-light").forEach { add(it) }
+                })
                 put("versions", buildJsonArray {
                     add(buildJsonObject { put("id", TaskbarIcon.AUTO); put("label", "自动（跟随深浅色）") })
-                    add(buildJsonObject { put("id", TaskbarIcon.V1); put("label", "蓝色渐变（深色界面）") })
-                    add(buildJsonObject { put("id", TaskbarIcon.V2); put("label", "线稿 A（浅色界面）") })
+                    add(buildJsonObject { put("id", TaskbarIcon.V1); put("label", "蓝色渐变（深/浅双配色）") })
+                    add(buildJsonObject { put("id", TaskbarIcon.V2); put("label", "线稿 A（深/浅双配色）") })
                 })
             })
         }
         get("/api/icon/png") {
-            val v = TaskbarIcon.normalizeVersion(call.request.queryParameters["v"])
+            val key = TaskbarIcon.resolveKey(call.request.queryParameters["v"], agent.cfg)
             call.response.header("Cache-Control", "no-store")
-            call.respondBytes(TaskbarIcon.png(v), ContentType.Image.PNG)
+            call.respondBytes(TaskbarIcon.png(key), ContentType.Image.PNG)
         }
         post("/api/icon") {
             val o = runCatching {

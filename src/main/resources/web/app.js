@@ -3973,14 +3973,15 @@ function fillTaskbarIcon() {
     const setting = (config && config.taskbar_icon) || "auto";
     let dark = false;
     try { dark = resolveTheme(themeMode()) === "dark"; } catch (e) { }
-    const effective = setting === "auto" ? (dark ? "v1" : "v2") : setting;
+    const design = setting === "auto" ? (dark ? "v1" : "v2") : setting;
+    const effective = design + "-" + (dark ? "dark" : "light");
     document.querySelectorAll(".taskbar-icon-card").forEach(b => {
         const on = b.dataset.icon === setting;
         b.classList.toggle("selected", on);
         b.setAttribute("aria-pressed", String(on));
+        b.querySelectorAll(".taskbar-icon-mode").forEach(m =>
+            m.classList.toggle("active", on && m.dataset.mode === (dark ? "dark" : "light")));
     });
-    const autoImg = document.querySelector('.taskbar-icon-card[data-icon="auto"] img');
-    if (autoImg) autoImg.src = "/api/icon/png?v=" + encodeURIComponent(effective);
     const fav = document.querySelector('link[rel="icon"]');
     if (fav) fav.href = "/api/icon/png?v=" + encodeURIComponent(effective);
 }

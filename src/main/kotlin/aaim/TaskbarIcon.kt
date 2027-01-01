@@ -8,23 +8,26 @@ import java.io.File
 import javax.imageio.ImageIO
 
 /**
- * 任务栏 / 托盘图标的两版切换与深浅主题自动适配：
- *  - v1：蓝色渐变圆角 A + 箭头（深色界面下更醒目）
- *  - v2：裁掉字标后的墨黑 A + 蓝色折线（浅色界面下使用）
- *  - auto（默认）：深色 → v1，浅色 → v2
+ * 任务栏 / 托盘图标：两种图稿 × 深/浅两套配色，共 4 个变体。
+ *  - v1-dark / v1-light：蓝色渐变圆角 A + 箭头（深色用更亮的蓝）
+ *  - v2-dark / v2-light：裁掉字标后的 A 轮廓 + 蓝色折线（深色白线、浅色墨黑线，无底板）
  *
- * 切换结果写到用户目录，Linux 托盘进程 aaim-tray.py 与 Windows Shell.cs 轮询文件变化并即时换图标；
- * 同时在 ~/.local/share/icons/hicolor 生成用户级图标覆盖，桌面启动器/任务栏也会跟着变化。
+ * 设置 `taskbar_icon`：
+ *  - auto（默认）：深色 → v1-dark，浅色 → v2-light
+ *  - v1 / v2：固定图稿，但仍随深/浅界面自动选用对应配色
+ *
+ * 结果写到用户目录，Linux 托盘 aaim-tray.py 与 Windows Shell.cs 轮询文件变化即时换图标；
+ * 同时在 ~/.local/share/icons/hicolor 生成用户级图标覆盖。
  */
 object TaskbarIcon {
     const val V1 = "v1"
     const val V2 = "v2"
     const val AUTO = "auto"
     private val HICOLOR_SIZES = listOf(16, 24, 32, 48, 64, 128, 256, 512)
+    private val KEY_RE = Regex("^(v1|v2)-(dark|light)$")
 
-    /** 前端上报的当前界面深浅色；未上报时用操作系统主题。 */
     @Volatile private var uiDark: Boolean? = null
-    @Volatile private var appliedVersion: String = ""
+    @Volatile private var appliedKey: String = ""
 
     fun normalizeSetting(raw: String?): String = when (raw?.trim()?.lowercase()) {
         V1, "classic", "old", "1" -> V1
@@ -32,24 +35,44 @@ object TaskbarIcon {
         else -> AUTO
     }
 
-    fun normalizeVersion(raw: String?): String = when (normalizeSetting(raw)) {
-        V1 -> V1
-        V2 -> V2
-        else -> if (isDark()) V1 else V2
-    }
-
     fun label(version: String): String = when (normalizeSetting(version)) {
-        V1 -> "蓝色渐变（深色界面）"
-        V2 -> "线稿 A（浅色界面）"
-        else -> "自动（跟随深浅色）"
+        V1 -> "蓝色渐变（深/浅双配色）"
+        V2 -> "线稿 A（深/浅双配色）"
+        else -> "自动（深色渐变 / 浅色线稿）"
     }
 
     private fun resource(name: String): ByteArray =
         TaskbarIcon::class.java.getResourceAsStream("/icons/$name")?.use { it.readBytes() }
             ?: error("missing icon resource: /icons/$name")
 
-    fun png(version: String): ByteArray = resource("aaim-${normalizeVersion(version)}.png")
-    fun ico(version: String): ByteArray = resource("aaim-${normalizeVersion(version)}.ico")
+    fun isDark(): Boolean = uiDark ?: detectOsDark()
+
+    /** 当前设置与深浅色下生效的图标键，如 v1-dark / v2-light。 */
+    fun effectiveKey(cfg: Config, dark: Boolean = isDark()): String {
+        val design = when (normalizeSetting(cfg.taskbarIcon)) {
+            V1 -> V1
+            V2 -> V2
+            else -> if (dark) V1 else V2
+        }
+        return "$design-${if (dark) "dark" else "light"}"
+    }
+
+    /** 把 API 传入的 setting（auto/v1/v2）或具体变体键（v1-dark 等）解析为资源键。 */
+    fun resolveKey(raw: String?, cfg: Config? = null): String {
+        val v = raw?.trim()?.lowercase().orEmpty()
+        if (KEY_RE.matches(v)) return v
+        val dark = isDark()
+        if (cfg != null) return effectiveKey(cfg, dark)
+        val suffix = if (dark) "dark" else "light"
+        return when (v) {
+            V1, "classic", "old" -> "$V1-$suffix"
+            V2, "new", "line" -> "$V2-$suffix"
+            else -> "$V2-$suffix"
+        }
+    }
+
+    fun png(key: String): ByteArray = resource("aaim-${resolveKey(key)}.png")
+    fun ico(key: String): ByteArray = resource("aaim-${resolveKey(key)}.ico")
 
     fun setUiDark(dark: Boolean?) { uiDark = dark }
 
@@ -73,8 +96,7 @@ object TaskbarIcon {
             p.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)
             out
         }.getOrDefault("")
-        val scheme = gsettings("color-scheme")
-        if (scheme.contains("dark", ignoreCase = true)) return true
+        if (gsettings("color-scheme").contains("dark", ignoreCase = true)) return true
         if (gsettings("gtk-theme").contains("dark", ignoreCase = true)) return true
         val gtk = File(System.getProperty("user.home"), ".config/gtk-3.0/settings.ini")
         if (gtk.isFile && gtk.readText().lineSequence().any {
@@ -83,24 +105,17 @@ object TaskbarIcon {
         false
     }.getOrDefault(false)
 
-    fun isDark(): Boolean = uiDark ?: detectOsDark()
-
-    fun effective(cfg: Config): String = normalizeVersion(cfg.taskbarIcon)
-
     @Synchronized
-    fun apply(rawVersion: String): String {
-        val version = normalizeVersion(rawVersion)
-        if (version == appliedVersion) return version
-        val png = png(version)
+    fun apply(raw: String): String {
+        val key = resolveKey(raw)
+        if (key == appliedKey) return key
+        val png = png(key)
         val home = File(System.getProperty("user.home"))
         val aaimDir = File(home, ".aaim").apply { mkdirs() }
-        val trayPng = File(aaimDir, "taskbar-icon.png")
-        val trayIco = File(aaimDir, "taskbar-icon.ico")
-        trayPng.writeBytes(png)
-        trayIco.writeBytes(ico(version))
+        File(aaimDir, "taskbar-icon.png").writeBytes(png)
+        File(aaimDir, "taskbar-icon.ico").writeBytes(ico(key))
 
-        val src = ImageIO.read(ByteArrayInputStream(png)) ?: return version
-        // 用户级 hicolor 覆盖，无需 root，桌面/任务栏图标优先级高于 /usr/share。
+        val src = ImageIO.read(ByteArrayInputStream(png)) ?: return key
         val hicolor = File(home, ".local/share/icons/hicolor")
         for (size in HICOLOR_SIZES) {
             val dir = File(hicolor, "${size}x${size}/apps").apply { mkdirs() }
@@ -119,26 +134,24 @@ object TaskbarIcon {
                 p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)
             }
         }
-        appliedVersion = version
-        return version
+        appliedKey = key
+        return key
     }
 
     @Synchronized
-    fun applyConfigured(cfg: Config): String = apply(cfg.taskbarIcon)
+    fun applyConfigured(cfg: Config): String = apply(effectiveKey(cfg))
 
     /** 托盘常驻（无窗口）时也能随系统深浅主题变化自动换图标。 */
     fun startThemeWatcher(cfg: Config) {
         Thread({
             while (true) {
                 try {
-                    if (uiDark == null && normalizeSetting(cfg.taskbarIcon) == AUTO) applyConfigured(cfg)
+                    if (uiDark == null) applyConfigured(cfg)
                     Thread.sleep(10_000)
                 } catch (_: InterruptedException) { return@Thread } catch (_: Throwable) { }
             }
         }, "aaim-taskbar-theme").apply { isDaemon = true }.start()
     }
 
-    fun syncFromConfig(cfg: Config) {
-        runCatching { applyConfigured(cfg) }
-    }
+    fun syncFromConfig(cfg: Config) { runCatching { applyConfigured(cfg) } }
 }

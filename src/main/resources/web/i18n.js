@@ -2146,3 +2146,32 @@ window.AAIM_I18N_EXTRA = {
   for (var l in add) if (window.AAIM_I18N && window.AAIM_I18N[l])
     for (var k in add[l]) window.AAIM_I18N[l][k] = add[l][k];
 })();
+
+
+/* 两版图标 × 深/浅双配色 */
+(function () {
+  var add = {
+    zh: { "taskbar.title": "任务栏图标", "taskbar.auto": "自动（跟随深浅色）",
+          "taskbar.v1": "蓝色渐变（深/浅双配色）", "taskbar.v2": "线稿 A（深/浅双配色）",
+          "taskbar.hint": "每版图标均配套深/浅两种配色；自动模式：深色用蓝色渐变，浅色用裁字标后的线稿 A。",
+          "taskbar.saved": "任务栏图标已切换", "taskbar.failed": "切换失败" },
+    en: { "taskbar.title": "Taskbar icon", "taskbar.auto": "Auto (follow theme)",
+          "taskbar.v1": "Blue gradient (dark + light)", "taskbar.v2": "Line-art A (dark + light)",
+          "taskbar.hint": "Both designs include dark and light variants. Auto: blue gradient on dark UI, cropped line-art A on light UI.",
+          "taskbar.saved": "Taskbar icon switched", "taskbar.failed": "Switch failed" },
+    ja: { "taskbar.title": "タスクバーアイコン", "taskbar.auto": "自動（テーマに追従）",
+          "taskbar.v1": "青いグラデーション（濃色・淡色）", "taskbar.v2": "線画 A（濃色・淡色）",
+          "taskbar.hint": "各デザインに濃色／淡色の2配色があります。自動では濃色にグラデーション、淡色に文字を切った線画 A を使用します。",
+          "taskbar.saved": "アイコンを切り替えました", "taskbar.failed": "切り替えに失敗しました" },
+    fr: { "taskbar.title": "Icône de la barre des tâches", "taskbar.auto": "Auto (selon le thème)",
+          "taskbar.v1": "Dégradé bleu (sombre + clair)", "taskbar.v2": "A en traits (sombre + clair)",
+          "taskbar.hint": "Chaque modèle a une version sombre et une version claire. Auto : dégradé bleu en thème sombre, A en traits sans texte en thème clair.",
+          "taskbar.saved": "Icône changée", "taskbar.failed": "Échec du changement" },
+    es: { "taskbar.title": "Icono de la barra de tareas", "taskbar.auto": "Auto (según tema)",
+          "taskbar.v1": "Degradado azul (oscuro + claro)", "taskbar.v2": "A en líneas (oscuro + claro)",
+          "taskbar.hint": "Cada diseño incluye variantes oscura y clara. Auto: degradado azul en tema oscuro, A en líneas sin texto en tema claro.",
+          "taskbar.saved": "Icono cambiado", "taskbar.failed": "Error al cambiar" }
+  };
+  for (var l in add) if (window.AAIM_I18N && window.AAIM_I18N[l])
+    for (var k in add[l]) window.AAIM_I18N[l][k] = add[l][k];
+})();
