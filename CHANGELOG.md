@@ -1,5 +1,14 @@
 # Aaim 更新日志
 
+## 1.4.86
+
+- **修复 OpenAI / 中转站返回 HTML 导致的「Unexpected character ('<')」执行失败**：
+  - 当 `base_url` 漏写 `/v1` 时（如 `https://4sapi.org` 直接 POST `/chat/completions` 命中网页首页返回 `text/html`），不再把 Jackson 的 HTML 解析错误误判为「模型写坏工具参数 JSON」而反复重放、造成同一错误刷屏与上下文膨胀；也不再做无效的同步兜底重试。
+  - 首次检测到 HTML 响应时自动把 `base_url` 补上 `/v1` 并持久化（如 `https://4sapi.org/v1`），给出明确提示后重试一次。
+  - 若补 `/v1` 后仍失败，显示可读排查建议（检查中转站 Key / 模型名 / 登录或风控页），不再输出原始 Jackson 堆栈。
+  - Android 1.0.98 同步修复。
+
+
 ## 1.4.85
 
 - **全平台新增生图（AI 文生图）支持**：桌面 Linux / Windows 与 Android 同步支持 OpenAI 兼容生图接口（`POST {base}/v1/images/generations`，支持 `b64_json` 与 `url` 返回）。
