@@ -69,7 +69,7 @@ class Tools(@Volatile var cfg: Config, private val platform: Platform) {
         "sh", "shell", "parallelSh", "read", "readFile", "read", "write", "writeFile", "edit", "editFile",
         "appendFile", "deleteFile", "renameFile", "copyFile", "listDir", "glob", "grep", "patch",
         "nameConversation", "suggestNext",
-        "fetchUrl", "webSearch", "imageSearch",
+        "fetchUrl", "webSearch", "imageSearch", "generateImage",
         "browserOpen", "browserText", "browserClick", "browserType",
         "browserEval", "browserScreenshot", "browserClose",
         "remember", "recall", "betterChat", "designWithChat",
@@ -1196,6 +1196,25 @@ class Tools(@Volatile var cfg: Config, private val platform: Platform) {
         @P(name = "timeout_sec", description = "超时秒数，默认 30", required = false) timeoutSec: Int = 30,
     ): String = runCatching {
         imageSearchViaApi(mode.trim().lowercase(), query.trim(), imagePath.trim(), imageUrl.trim(), region.trim(), count, timeoutSec)
+    }.getOrElse { "ERROR: ${it.message}" }
+
+    @Tool(
+        "AI 生图（文生图）：根据提示词调用已配置的生图 API 生成图片，保存到本机并返回图片路径。" +
+            "支持 OpenAI 兼容 /v1/images/generations 接口（如 gpt-image-1 / dall-e-3 / Flux / SiliconFlow 等）；" +
+            "用户要求画图、生成图片、做海报/插画时使用。"
+    )
+    fun generateImage(
+        @P(name = "prompt", description = "图片描述提示词，越具体越好（主体、场景、风格、光线等）") prompt: String,
+        @P(name = "size", description = "可选尺寸，如 1024x1024、1024x1536、512x512；留空用设置里的默认尺寸", required = false) size: String = "",
+        @P(name = "model", description = "可选生图模型；留空用设置里的默认模型", required = false) model: String = "",
+    ): String = runCatching {
+        val r = ImageGen.generate(cfg, prompt, size, model)
+        if (!r.ok) "ERROR: ${r.message}"
+        else buildString {
+            append("已生成图片（模型 ${r.model}）\n")
+            append("保存路径：${r.path}\n")
+            append("图片：${r.path}")
+        }
     }.getOrElse { "ERROR: ${it.message}" }
 
     @Tool("搜索网页，返回标题/网址/摘要。编码时查技术文档/API、临时性快速查证可以直接用。同一查询已有结果后不要重复搜。")

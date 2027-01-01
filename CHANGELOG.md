@@ -1,5 +1,14 @@
 # Aaim 更新日志
 
+## 1.4.85
+
+- **全平台新增生图（AI 文生图）支持**：桌面 Linux / Windows 与 Android 同步支持 OpenAI 兼容生图接口（`POST {base}/v1/images/generations`，支持 `b64_json` 与 `url` 返回）。
+  - 新工具 `generateImage`（默认开启）：Agent 可按提示词生成图片，支持可选 `size` / `model`，生成后保存到 `~/.aaim/generated/`，工具卡片与回答消息中直接显示可点击预览的图片。
+  - 设置 → 接口与密钥新增「生图 API（文生图）」：可独立配置生图接口地址、API Key、生图模型（如 `gpt-image-1` / `dall-e-3` / `flux` / `qwen-image`）与默认尺寸，支持清除生图 Key 和「测试生图」直接生成预览。
+  - 新增接口 `POST /api/image/generate`，配置项 `image_gen_base` / `image_gen_key` / `image_gen_model` / `image_gen_size`；地址和 Key 留空时沿用当前模型配置。
+  - 生图设置支持中/英/日/法/西多语言；Android 端 1.0.97 已同步实现并额外写入系统相册 `Pictures/Aaim`。
+
+
 ## 1.4.84
 
 - **GPT / OpenAI 推理模型思考过程**：GPT-5 / o1 / o3 / o4 系列即使全局思考档位为 `off` 也自动开启 `reasoning_effort=medium` 并启用 `returnThinking`/`sendThinking`，流式响应中的 `reasoning_content` 会作为思考过程显示并在后续轮次回传（不再出现「GPT 模型没有思考过程」）。

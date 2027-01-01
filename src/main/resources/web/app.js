@@ -1465,6 +1465,18 @@ function fillToolBody(s, b) {
     op.className = "tool-output";
     op.innerHTML = ansiToHtml(s.running ? "（执行中…）" : prettyToolOutput(s.output || "(无输出)"));
     b.appendChild(op);
+    if (s.tool === "generateImage" && !s.running) {
+        const m = String(s.output || "").match(/((?:\/[A-Za-z0-9_.\-]+)+\.(?:png|jpe?g|webp|gif|bmp))/i);
+        if (m) {
+            const img = document.createElement("img");
+            img.className = "msg-image";
+            img.src = "/api/file?path=" + encodeURIComponent(m[1]);
+            img.alt = "生成图片";
+            img.dataset.path = m[1];
+            img.addEventListener("click", () => { try { openImagePreview(m[1], "生成图片"); } catch (e) { } });
+            b.appendChild(img);
+        }
+    }
 }
 
 function segEl(s, lazy = false) {
@@ -3956,6 +3968,83 @@ if (unlimitedModeSeg) unlimitedModeSeg.addEventListener("change", async () => {
         } catch (e) { toast("开启失败：" + ((e && e.message) || e)); }
     });
 })();
+function fillImageGen() {
+    const base = document.getElementById("imageGenBaseInput");
+    if (base && document.activeElement !== base) base.value = config.image_gen_base || "";
+    const model = document.getElementById("imageGenModelInput");
+    if (model && document.activeElement !== model) model.value = config.image_gen_model || "";
+    const size = document.getElementById("imageGenSizeInput");
+    if (size && document.activeElement !== size) size.value = config.image_gen_size || "";
+    const key = document.getElementById("imageGenKeyInput");
+    if (key) {
+        key.value = "";
+        key.placeholder = config.image_gen_key_set ? "已设置生图 API Key（留空保持不变）" : "生图 API Key（留空=沿用模型 Key）";
+    }
+    const state = document.getElementById("imageGenState");
+    if (state) state.textContent = config.image_gen_key_set ? "Key：已单独设置" : "Key：沿用模型 Key";
+}
+(function bindImageGenUi() {
+    const save = document.getElementById("imageGenSave");
+    if (save) save.addEventListener("click", async () => {
+        const body = {
+            image_gen_base: (($("#imageGenBaseInput") || {}).value || "").trim(),
+            image_gen_model: (($("#imageGenModelInput") || {}).value || "").trim(),
+            image_gen_size: (($("#imageGenSizeInput") || {}).value || "").trim(),
+        };
+        const kv = (($("#imageGenKeyInput") || {}).value || "").trim();
+        if (kv) body.image_gen_key = kv;
+        try {
+            const d = await api("/api/config", { method: "POST", body: JSON.stringify(body) });
+            if (d && d.ok === false) { toast(d.error || "保存失败"); return; }
+            try { config = Object.assign(config, await api("/api/config")); } catch (e) { }
+            fillImageGen();
+            toast("生图配置已保存");
+        } catch (e) { toast("保存失败：" + ((e && e.message) || e)); }
+    });
+    const clear = document.getElementById("imageGenKeyClear");
+    if (clear) clear.addEventListener("click", async () => {
+        try {
+            await api("/api/config", { method: "POST", body: JSON.stringify({ image_gen_key: "" }) });
+            try { config = Object.assign(config, await api("/api/config")); } catch (e) { }
+            fillImageGen();
+            toast("已清除生图 API Key");
+        } catch (e) { toast("清除失败：" + ((e && e.message) || e)); }
+    });
+    const test = document.getElementById("imageGenTestBtn");
+    if (test) test.addEventListener("click", async () => {
+        const state = document.getElementById("imageGenTestState");
+        const box = document.getElementById("imageGenPreview");
+        const prompt = (($("#imageGenTestPrompt") || {}).value || "").trim() || "一只在阳光下打盹的橘猫，高清写实";
+        const size = (($("#imageGenSizeInput") || {}).value || "").trim();
+        test.disabled = true;
+        if (state) state.textContent = "正在生成图片，请稍候…";
+        if (box) box.innerHTML = "";
+        try {
+            const d = await api("/api/image/generate", { method: "POST", body: JSON.stringify({ prompt: prompt, size: size }) });
+            if (d && d.ok && d.path) {
+                if (state) state.textContent = "已生成：" + d.path;
+                if (box) {
+                    const img = document.createElement("img");
+                    img.className = "msg-image";
+                    img.src = "/api/file?path=" + encodeURIComponent(d.path);
+                    img.alt = "生成图片";
+                    img.addEventListener("click", () => { try { openImagePreview(d.path, "生成图片"); } catch (e) { } });
+                    box.appendChild(img);
+                }
+                toast("生图成功");
+            } else {
+                const msg = (d && (d.message || d.error)) || "生成失败";
+                if (state) state.textContent = "生成失败：" + msg;
+                toast("生图失败：" + msg);
+            }
+        } catch (e) {
+            if (state) state.textContent = "生成失败：" + ((e && e.message) || e);
+            toast("生图失败");
+        } finally {
+            test.disabled = false;
+        }
+    });
+})();
 function fillToolApi() {
     const m = document.getElementById("webModeSel"); if (m) m.value = config.web_mode || "api";
     const st = document.getElementById("webApiStyleSel"); if (st) st.value = config.web_api_style || "deepseek";
@@ -4028,6 +4117,7 @@ if (uiLangEl) {
         persistConfig();
         try { applyI18n(); } catch (e) { }
         try { refreshLabStats(); } catch (e) { }
+        try { fillToolApi(); fillImageGen(); fillFeatureModels(); } catch (e) { }
         toast("界面语言 / Language: " + uiLangEl.value);
     });
 }
@@ -4434,7 +4524,7 @@ function setSettingsTab(tab) {
     const content = document.getElementById("settingsContent");
     if (content) content.scrollTop = 0;
     applyQuickToggles();
-    try { fillToolApi(); } catch (e) { }
+    try { fillToolApi(); fillImageGen(); } catch (e) { }
     try { fillFeatureModels(); } catch (e) { }
     try { fillFeatureModels(); } catch (e) { }
     if (tab === "api") {
@@ -5889,7 +5979,7 @@ async function checkForUpdate() {
     } catch (e) { }
     try { applyI18n(); } catch (e) { }
     try { renderUnlimitedBadge(); } catch (e) { }
-    try { fillToolApi(); } catch (e) { }
+    try { fillToolApi(); fillImageGen(); } catch (e) { }
     if (!config.engine) config.engine = "chat";
     // 半屏 / 窄窗口启动时侧栏默认收起，避免抽屉直接盖住正文。
     if (window.innerWidth <= 760) config.sidebar_open = false;

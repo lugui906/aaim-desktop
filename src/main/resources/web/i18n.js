@@ -2037,3 +2037,64 @@ window.AAIM_I18N_EXTRA = {
 "ua176243626": ", y"
 }
 };
+/* 生图设置 */
+(function () {
+  var add = {
+    zh: {
+      "imagegen.title": "生图 API（文生图）",
+      "imagegen.hint": "配置 OpenAI 兼容的 /v1/images/generations 生图接口（如 gpt-image-1、dall-e-3、Flux、SiliconFlow 等）；留空地址与 Key 时沿用当前模型配置。",
+      "imagegen.base": "生图 API 地址", "imagegen.basePh": "生图 API 地址（留空=沿用模型接口）",
+      "imagegen.key": "生图 API Key", "imagegen.keyPh": "生图 API Key（留空=沿用模型 Key）",
+      "imagegen.model": "生图模型", "imagegen.modelPh": "例如 gpt-image-1 / dall-e-3 / flux / qwen-image",
+      "imagegen.size": "默认尺寸", "imagegen.sizePh": "例如 1024x1024（留空=模型默认）",
+      "imagegen.save": "保存生图配置", "imagegen.clear": "清除生图 Key",
+      "imagegen.testTitle": "测试生图", "imagegen.prompt": "一只在阳光下打盹的橘猫，高清写实", "imagegen.test": "生成测试图片"
+    },
+    en: {
+      "imagegen.title": "Image generation API",
+      "imagegen.hint": "Configure an OpenAI-compatible /v1/images/generations endpoint (gpt-image-1, dall-e-3, Flux, SiliconFlow, etc.). Blank base/key falls back to the current model configuration.",
+      "imagegen.base": "Image API base URL", "imagegen.basePh": "Image API base URL (blank = use model endpoint)",
+      "imagegen.key": "Image API key", "imagegen.keyPh": "Image API key (blank = use model key)",
+      "imagegen.model": "Image model", "imagegen.modelPh": "e.g. gpt-image-1 / dall-e-3 / flux / qwen-image",
+      "imagegen.size": "Default size", "imagegen.sizePh": "e.g. 1024x1024 (blank = model default)",
+      "imagegen.save": "Save image config", "imagegen.clear": "Clear image key",
+      "imagegen.testTitle": "Test image generation", "imagegen.prompt": "A cute orange cat napping in sunlight, photorealistic", "imagegen.test": "Generate test image"
+    },
+    ja: {
+      "imagegen.title": "画像生成 API",
+      "imagegen.hint": "OpenAI 互換の /v1/images/generations エンドポイントを設定します（gpt-image-1、dall-e-3、Flux、SiliconFlow など）。URL と Key を空欄にすると現在のモデル設定を使用します。",
+      "imagegen.base": "画像 API URL", "imagegen.basePh": "画像 API URL（空欄 = モデルの接続先）",
+      "imagegen.key": "画像 API Key", "imagegen.keyPh": "画像 API Key（空欄 = モデルの Key）",
+      "imagegen.model": "画像モデル", "imagegen.modelPh": "例：gpt-image-1 / dall-e-3 / flux / qwen-image",
+      "imagegen.size": "既定サイズ", "imagegen.sizePh": "例：1024x1024（空欄 = モデル既定）",
+      "imagegen.save": "画像設定を保存", "imagegen.clear": "画像 Key を削除",
+      "imagegen.testTitle": "画像生成テスト", "imagegen.prompt": "日光の下で昼寝する可愛いオレンジ猫、高画質", "imagegen.test": "テスト画像を生成"
+    },
+    fr: {
+      "imagegen.title": "API de génération d'images",
+      "imagegen.hint": "Configurer un point d'accès OpenAI compatible /v1/images/generations (gpt-image-1, dall-e-3, Flux, SiliconFlow, etc.). URL/clé vides = configuration du modèle actuel.",
+      "imagegen.base": "URL de l'API image", "imagegen.basePh": "URL de l'API image (vide = endpoint du modèle)",
+      "imagegen.key": "Clé API image", "imagegen.keyPh": "Clé API image (vide = clé du modèle)",
+      "imagegen.model": "Modèle image", "imagegen.modelPh": "ex. gpt-image-1 / dall-e-3 / flux / qwen-image",
+      "imagegen.size": "Taille par défaut", "imagegen.sizePh": "ex. 1024x1024 (vide = défaut du modèle)",
+      "imagegen.save": "Enregistrer la config image", "imagegen.clear": "Effacer la clé image",
+      "imagegen.testTitle": "Tester la génération", "imagegen.prompt": "Un joli chat orange qui dort au soleil, photoréaliste", "imagegen.test": "Générer une image test"
+    },
+    es: {
+      "imagegen.title": "API de generación de imágenes",
+      "imagegen.hint": "Configura un endpoint OpenAI compatible /v1/images/generations (gpt-image-1, dall-e-3, Flux, SiliconFlow, etc.). URL/clave vacías = configuración del modelo actual.",
+      "imagegen.base": "URL de API de imagen", "imagegen.basePh": "URL de API de imagen (vacío = endpoint del modelo)",
+      "imagegen.key": "Clave API de imagen", "imagegen.keyPh": "Clave API de imagen (vacío = clave del modelo)",
+      "imagegen.model": "Modelo de imagen", "imagegen.modelPh": "ej. gpt-image-1 / dall-e-3 / flux / qwen-image",
+      "imagegen.size": "Tamaño predeterminado", "imagegen.sizePh": "ej. 1024x1024 (vacío = predeterminado del modelo)",
+      "imagegen.save": "Guardar configuración de imagen", "imagegen.clear": "Borrar clave de imagen",
+      "imagegen.testTitle": "Probar generación", "imagegen.prompt": "Un lindo gato naranja durmiendo al sol, fotorrealista", "imagegen.test": "Generar imagen de prueba"
+    }
+  };
+  for (var l in add) {
+    if (window.AAIM_I18N && window.AAIM_I18N[l]) {
+      for (var k in add[l]) window.AAIM_I18N[l][k] = add[l][k];
+    }
+  }
+})();
+

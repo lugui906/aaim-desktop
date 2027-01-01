@@ -464,7 +464,30 @@
                         <button class="chip" id="toolApiKeyClear" data-i18n="toolapi.clear">清除工具 Key</button>
                         <span id="toolApiState" class="settings-hint settings-hint-sm muted"></span>
                     </div>
-                </div>
+                
+                    <label class="lbl-spaced lbl" data-i18n="imagegen.title">生图 API（文生图）</label>
+                    <div class="settings-hint settings-hint-sm muted" data-i18n="imagegen.hint">配置 OpenAI 兼容的 /v1/images/generations 生图接口（如 gpt-image-1、dall-e-3、Flux、SiliconFlow 等）；留空地址与 Key 时沿用当前模型配置。</div>
+                    <label class="lbl" data-i18n="imagegen.base">生图 API 地址</label>
+                    <input id="imageGenBaseInput" class="search-in" style="margin-bottom:8px;box-sizing:border-box;width:100%;" placeholder="生图 API 地址（留空=沿用模型接口）" autocomplete="off" data-i18n-ph="imagegen.basePh">
+                    <label class="lbl" data-i18n="imagegen.key">生图 API Key</label>
+                    <input id="imageGenKeyInput" class="search-in" type="password" style="margin-bottom:8px;box-sizing:border-box;width:100%;" placeholder="生图 API Key（留空=沿用模型 Key）" autocomplete="off" data-i18n-ph="imagegen.keyPh">
+                    <label class="lbl" data-i18n="imagegen.model">生图模型</label>
+                    <input id="imageGenModelInput" class="search-in" style="margin-bottom:8px;box-sizing:border-box;width:100%;" placeholder="例如 gpt-image-1 / dall-e-3 / flux / qwen-image" autocomplete="off" data-i18n-ph="imagegen.modelPh">
+                    <label class="lbl" data-i18n="imagegen.size">默认尺寸</label>
+                    <input id="imageGenSizeInput" class="search-in" style="margin-bottom:8px;box-sizing:border-box;width:100%;" placeholder="例如 1024x1024（留空=模型默认）" autocomplete="off" data-i18n-ph="imagegen.sizePh">
+                    <div class="settings-row">
+                        <button class="chip primary" id="imageGenSave" data-i18n="imagegen.save">保存生图配置</button>
+                        <button class="chip" id="imageGenKeyClear" data-i18n="imagegen.clear">清除生图 Key</button>
+                        <span id="imageGenState" class="settings-hint settings-hint-sm muted"></span>
+                    </div>
+                    <label class="lbl-spaced lbl" data-i18n="imagegen.testTitle">测试生图</label>
+                    <div class="settings-row">
+                        <input id="imageGenTestPrompt" class="search-in" style="margin:0;flex:1;min-width:170px;" placeholder="一只在阳光下打盹的橘猫，高清写实" autocomplete="off" data-i18n-ph="imagegen.prompt">
+                        <button class="chip" id="imageGenTestBtn" data-i18n="imagegen.test">生成测试图片</button>
+                    </div>
+                    <div id="imageGenTestState" class="settings-hint settings-hint-sm muted"></div>
+                    <div id="imageGenPreview"></div>
+</div>
 
                 <!-- ===== 外观 ===== -->
                 <div id="setTabLook" role="tabpanel" class="hidden">

@@ -99,6 +99,14 @@ class Config(val path: String, @Volatile var root: JsonObject) {
     val webApiBase: String get() = root["web_api_base"]?.jsonPrimitive?.contentOrNull ?: ""
     val webApiStyle: String get() = root["web_api_style"]?.jsonPrimitive?.contentOrNull ?: "deepseek"
 
+    /** 生图（文生图）独立配置；地址/Key 留空时沿用模型配置。 */
+    val imageGenBase: String get() = root["image_gen_base"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+    val imageGenKey: String get() = root["image_gen_key"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+    val imageGenModel: String get() = root["image_gen_model"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+    val imageGenSize: String
+        get() = root["image_gen_size"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotBlank() }
+            ?: "1024x1024"
+
     fun problem(): String? = when {
         baseUrl.isBlank() -> "还没填 base_url"
         apiKey.isBlank() -> "还没填 api_key"

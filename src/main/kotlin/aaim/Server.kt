@@ -151,6 +151,10 @@ fun Application.module(agent: Agent, store: Store) {
                 put("web_api_style", agent.cfg.webApiStyle)
                 put("web_api_base", agent.cfg.webApiBase)
                 put("web_api_key_set", agent.cfg.webApiKey.isNotBlank())
+                put("image_gen_base", agent.cfg.imageGenBase)
+                put("image_gen_key_set", agent.cfg.imageGenKey.isNotBlank())
+                put("image_gen_model", agent.cfg.imageGenModel)
+                put("image_gen_size", agent.cfg.imageGenSize)
                 listOf(
                     "expand_steps", "expand_tools", "fold_every", "auto_collapse", "ctx_minutes", "ctx_share",
                     "memory_interval", "sidebar_open", "web_mode", "enabled_models",
@@ -926,7 +930,8 @@ fun Application.module(agent: Agent, store: Store) {
                 "costlab_compress_ratio", "costlab_compress_target", "costlab_reconstruct_tokens",
                 "costlab_compress_tokens", "costlab_compress_target_tokens",
                 "enabled_models", "stream", "voice_realtime", "linux_virtual_desktop", "web_api_style", "web_api_base",
-                "web_api_key", "think_level", "better_chat_enabled", "chat_mode", "tts_engine",
+                "web_api_key", "image_gen_base", "image_gen_key", "image_gen_model", "image_gen_size",
+                "think_level", "better_chat_enabled", "chat_mode", "tts_engine",
                 "req_log", "tool_out_chars", "strip_hist_thinking", "price_decimals",
                 "cost_currency", "usd_cny_rate", "ui_lang",
                 "ui_tool_preview_chars",
@@ -994,6 +999,26 @@ fun Application.module(agent: Agent, store: Store) {
                 if (agent.cfg.balanceStop > 0.0) Quota.refreshAsync(agent.cfg)
             }
             call.respond(buildJsonObject { put("ok", true) })
+        }
+
+        // ---- 生图 API（OpenAI 兼容 /images/generations） ----
+        post("/api/image/generate") {
+            val o = runCatching {
+                Json.parseToJsonElement(call.receiveText()) as JsonObject
+            }.getOrNull() ?: JsonObject(emptyMap())
+            val prompt = o["prompt"]?.jsonPrimitive?.contentOrNull.orEmpty().trim()
+            val size = o["size"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            val model = o["model"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                ImageGen.generate(agent.cfg, prompt, size, model)
+            }
+            call.respond(buildJsonObject {
+                put("ok", r.ok)
+                put("path", r.path)
+                put("model", r.model)
+                put("message", r.message)
+                if (!r.ok) put("error", r.message)
+            })
         }
 
         // ---- 无限模式（必须点击同意责任声明） ----
