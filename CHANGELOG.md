@@ -1,5 +1,11 @@
 # Aaim 更新日志
 
+## 1.4.91
+
+- **修复中转站 `gpt-6.2-sol` 等模型「Function tools with reasoning_effort are not supported in /v1/chat/completions」**：按接口提示自动切换到 `/v1/responses` 流式接口重试，保留全部工具与推理能力；已在 `4sapi.org` 上实测自动切换成功并返回回答。若 `/v1/responses` 也失败，显示可读排查提示。
+- 同步 1.4.90 两版图标 × 深/浅双配色（4 个变体）。
+
+
 ## 1.4.90
 
 - **两版图标各配套深色 / 浅色双配色（共 4 个变体）**：
