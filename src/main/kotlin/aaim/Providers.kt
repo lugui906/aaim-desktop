@@ -225,7 +225,7 @@ object Providers {
         find(providerId) ?: infer(baseUrl, model)
 
     /** 4sAPI（New-API 中转站）适配标记。 */
-    fun is4sApi(baseUrl: String): Boolean = baseUrl.contains("4sapi.org", true)
+    fun is4sApi(baseUrl: String): Boolean = baseUrl.contains("4sapi", true)
 
     /** 4sAPI 上 GPT-6 / GPT-5 / o 系列推理模型带工具时 /chat/completions 会拒绝 reasoning_effort，须走 /v1/responses。 */
     fun preferResponses(baseUrl: String, model: String): Boolean =

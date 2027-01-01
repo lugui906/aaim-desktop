@@ -1,5 +1,10 @@
 # Aaim 更新日志
 
+## 1.4.94
+
+- **4sAPI 域名兼容**：匹配所有 `4sapi` 域名（如 `4sapi.org`、`4sapi.ai`），统一启用 `/v1/responses` 直连、非 DeepSeek 额度误报继续发送与余额查询说明。
+
+
 ## 1.4.93
 
 - **原生适配 4sAPI 中转站（4sapi.org）**：
