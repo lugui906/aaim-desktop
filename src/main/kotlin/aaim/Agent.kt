@@ -162,11 +162,26 @@ class Agent(@Volatile var cfg: Config) {
     /** 对话模式：把文件/文件夹路径交给同一套文档提取逻辑。 */
     fun loadChatDocuments(paths: String): String = tools.loadDocumentsForChat(paths)
 
+    /** 某些中转站在 /v1/chat/completions 上不支持 reasoning_effort + tools，自动降级后按模型记住。 */
+    private val noReasoningEffortModels =
+        java.util.Collections.synchronizedSet(HashSet<String>())
+
+    private fun noEffortKey(model: String): String =
+        cfg.baseUrl.trim().trimEnd('/') + "|" + model.lowercase()
+
+    private fun reasoningEffortFor(model: String): String {
+        if (noReasoningEffortModels.contains(noEffortKey(model))) return "off"
+        val official = cfg.baseUrl.contains("api.openai.com", true)
+        return if (cfg.thinkLevel != "off") cfg.thinkLevel
+        else if (Providers.isOpenAiReasoning(model) && official) "medium" else "off"
+    }
+
     fun reload() {
         cfg = Config.load()
         // Tools 长期持有 cfg；重载设置后必须同步，否则 API Key / 余额查询 / 成本参数
         // 还会读旧对象。subAgents 通过 lambda 每次取 Agent.cfg，不受影响。
         tools.cfg = cfg
+        noReasoningEffortModels.clear()
     }
 
     /* ---------------- 成本实验开关 ---------------- */
@@ -279,15 +294,14 @@ class Agent(@Volatile var cfg: Config) {
         if (oReason) b.maxCompletionTokens(cfg.maxTokens) else b.maxTokens(cfg.maxTokens)
         if (!oReason) b.temperature(0.2)
         val p = Providers.resolve(cfg.baseUrl, modelName, cfg.provider)
-        // GPT-5 / o 系列即使全局思考档位为 off 也开启中等推理并解析思考，避免「GPT 模型没有思考过程」。
-        val effort = if (cfg.thinkLevel != "off") cfg.thinkLevel
-        else if (Providers.isOpenAiReasoning(modelName)) "medium" else "off"
+        // GPT-5 / o 系列在官方接口即使全局思考档位为 off 也开启中等推理；中转站不支持时自动降级并保留工具。
+        val effort = reasoningEffortFor(modelName)
         if (effort != "off" && Providers.supportsReasoning(p, modelName)) {
             runCatching { b.reasoningEffort(effort) }
-            // returnThinking 只控制本地是否解析 reasoning_content 增量；
-            // sendThinking(true) 才会在后续请求里把 assistant.thinking 作为 reasoning_content 带回。
             runCatching { b.returnThinking(true) }
             runCatching { b.sendThinking(true) }
+        } else if (oReason) {
+            runCatching { b.returnThinking(true) }
         }
         b.build()
     }.getOrNull()
@@ -456,10 +470,11 @@ class Agent(@Volatile var cfg: Config) {
         if (oReason) b.maxCompletionTokens(cfg.maxTokens) else b.maxTokens(cfg.maxTokens)
         if (!oReason) b.temperature(0.2)
         val p = Providers.resolve(cfg.baseUrl, modelName, cfg.provider)
-        val effort = if (cfg.thinkLevel != "off") cfg.thinkLevel
-        else if (Providers.isOpenAiReasoning(modelName)) "medium" else "off"
+        val effort = reasoningEffortFor(modelName)
         if (effort != "off" && Providers.supportsReasoning(p, modelName)) {
             runCatching { b.reasoningEffort(effort) }
+            runCatching { b.returnThinking(true) }
+        } else if (oReason) {
             runCatching { b.returnThinking(true) }
         }
         return b.build()
@@ -940,7 +955,7 @@ class Agent(@Volatile var cfg: Config) {
                             if (turn.stopped.get() || t is kotlinx.coroutines.CancellationException) throw t
                             // 接口返回 HTML（例如 base_url 漏了 /v1 命中代理首页）时不要再退一次同步请求，
                             // 那只会对同一个 HTML 页面重复报错一次。
-                            if (isHtmlResponseError(t) || isRetryableModelError(t)) throw t
+                            if (isHtmlResponseError(t) || isReasoningEffortToolsError(t) || isRetryableModelError(t)) throw t
                             // 个别接口不支持流式：退回同步（新客户端）
                             RequestLog.log(req, turn.sid, turnModel, "sync-fallback")
                             StreamOutcome(withContext(Dispatchers.IO) { buildModel(turnModel).chat(req) }, false, "")
@@ -970,6 +985,22 @@ class Agent(@Volatile var cfg: Config) {
                         System.err.println("[aaim] reasoning_content required for history; restored full thinking (${strippedThinking.size} msgs)")
                         notice(turn, emit, "warn", "（接口要求历史思考原样回传，已恢复完整思考重试一次）")
                         continue
+                    }
+                    // 中转站（如 /v1/chat/completions）不支持 reasoning_effort 与 function tools 同传：
+                    // 自动为该模型关闭 reasoning_effort 并重建客户端重试，保留工具能力。
+                    if (isReasoningEffortToolsError(t)) {
+                        val key = noEffortKey(turnModel)
+                        if (noReasoningEffortModels.add(key)) {
+                            notice(turn, emit, "warn",
+                                "当前接口不支持 /v1/chat/completions 同时传 reasoning_effort 与工具；" +
+                                    "已自动关闭该模型的 reasoning_effort 并重试（工具保持可用）。")
+                            streaming = if (cfg.stream) withContext(Dispatchers.IO) { buildStreamingModel(turnModel) } else null
+                            continue
+                        }
+                        throw IllegalStateException(
+                            "当前模型接口不支持同时传 reasoning_effort 与 function tools；" +
+                                "可在设置 → 外观把思考强度设为 off，或改用支持 /v1/responses 的接口。", t,
+                        )
                     }
                     // 接口返回 HTML 而不是 JSON：常见于 base_url 漏写 /v1（中转站根路径是网页），
                     // 或代理 / Cloudflare 返回登录页、错误页。自动补一次 /v1 重试并持久化修正；
@@ -1628,6 +1659,21 @@ class Agent(@Volatile var cfg: Config) {
         val a = r.arguments()
         if (a.isBlank()) return true
         return runCatching { json.parseToJsonElement(a) is JsonObject }.getOrDefault(false)
+    }
+
+    /** 中转站拒绝 reasoning_effort + tools 同传（提示改用 /v1/responses 或 reasoning_effort=none）。 */
+    private fun isReasoningEffortToolsError(t: Throwable): Boolean {
+        var c: Throwable? = t
+        var depth = 0
+        while (c != null && depth++ < 8) {
+            val m = (c.message ?: "").lowercase()
+            if (m.contains("function tools with reasoning_effort") ||
+                (m.contains("reasoning_effort") && m.contains("not supported") &&
+                    (m.contains("/v1/responses") || m.contains("none")))
+            ) return true
+            c = c.cause
+        }
+        return false
     }
 
     /** 模型 HTTP 响应不是 JSON（而是 HTML 错误页/网关首页）时，Jackson 会报 Unexpected character ('<')。 */
