@@ -942,8 +942,8 @@ fun Application.module(agent: Agent, store: Store) {
         post("/api/ui/bye") {
             val o = runCatching {
                 Json.parseToJsonElement(call.receiveText()) as JsonObject
-            TaskbarIcon.setUiDark(null)
             }.getOrNull() ?: JsonObject(emptyMap())
+            TaskbarIcon.setUiDark(null)
             val s = o["session"]?.jsonPrimitive?.contentOrNull.orEmpty()
             // 只接受当前页面的 bye；旧页面重启时的残留 beacon 不能杀死新进程
             if (s.isNotBlank() && s == uiSession.get()) {
