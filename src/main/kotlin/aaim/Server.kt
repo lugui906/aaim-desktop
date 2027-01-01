@@ -172,6 +172,7 @@ fun Application.module(agent: Agent, store: Store) {
                 put("usd_cny_rate", agent.cfg.usdCnyRate)
                 put("ui_lang", agent.cfg.uiLang)
                 put("taskbar_icon", agent.cfg.taskbarIcon)
+                put("relay_thinking_supported", !Providers.is4sApi(agent.cfg.baseUrl))
                 put("unlimited_mode", agent.cfg.unlimitedMode)
                 put("unlimited_consent_at", agent.cfg.unlimitedConsentAt)
                 put("feature_models", JsonObject(agent.cfg.featureModels.mapValues { JsonPrimitive(it.value) }))

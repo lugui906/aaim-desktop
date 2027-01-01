@@ -3969,6 +3969,10 @@ if (unlimitedModeSeg) unlimitedModeSeg.addEventListener("change", async () => {
         } catch (e) { toast("开启失败：" + ((e && e.message) || e)); }
     });
 })();
+function fillRelayThinkHint() {
+    const el = document.getElementById("relayThinkHint");
+    if (el) el.classList.toggle("hidden", config.relay_thinking_supported !== false);
+}
 function fillTaskbarIcon() {
     const setting = (config && config.taskbar_icon) || "auto";
     let dark = false;
@@ -4156,7 +4160,7 @@ if (uiLangEl) {
         try { applyI18n(); } catch (e) { }
     try { syncTaskbarTheme(); } catch (e) { }
         try { refreshLabStats(); } catch (e) { }
-        try { fillToolApi(); fillImageGen(); fillFeatureModels(); fillTaskbarIcon(); } catch (e) { }
+        try { fillToolApi(); fillImageGen(); fillFeatureModels(); fillTaskbarIcon(); fillRelayThinkHint(); } catch (e) { }
         toast("界面语言 / Language: " + uiLangEl.value);
     });
 }
@@ -4563,7 +4567,7 @@ function setSettingsTab(tab) {
     const content = document.getElementById("settingsContent");
     if (content) content.scrollTop = 0;
     applyQuickToggles();
-    try { fillToolApi(); fillImageGen(); fillTaskbarIcon(); } catch (e) { }
+    try { fillToolApi(); fillImageGen(); fillTaskbarIcon(); fillRelayThinkHint(); } catch (e) { }
     try { fillFeatureModels(); } catch (e) { }
     try { fillFeatureModels(); } catch (e) { }
     if (tab === "api") {
@@ -6018,7 +6022,7 @@ async function checkForUpdate() {
     } catch (e) { }
     try { applyI18n(); } catch (e) { }
     try { renderUnlimitedBadge(); } catch (e) { }
-    try { fillToolApi(); fillImageGen(); fillTaskbarIcon(); } catch (e) { }
+    try { fillToolApi(); fillImageGen(); fillTaskbarIcon(); fillRelayThinkHint(); } catch (e) { }
     if (!config.engine) config.engine = "chat";
     // 半屏 / 窄窗口启动时侧栏默认收起，避免抽屉直接盖住正文。
     if (window.innerWidth <= 760) config.sidebar_open = false;

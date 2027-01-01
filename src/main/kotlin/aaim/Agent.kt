@@ -165,6 +165,7 @@ class Agent(@Volatile var cfg: Config) {
     /** 某些中转站在 /v1/chat/completions 上强制 reasoning_effort + tools 冲突，自动改用 /v1/responses。 */
     private val responsesModels =
         java.util.Collections.synchronizedSet(HashSet<String>())
+    @Volatile private var warned4sNoThinking = false
 
     private fun responsesKey(model: String): String =
         cfg.baseUrl.trim().trimEnd('/') + "|" + model.lowercase()
@@ -993,6 +994,19 @@ class Agent(@Volatile var cfg: Config) {
                     netRetries = 0
                     netRetriesTotal = 0
                     quotaRetries = 0
+                    // 4sAPI 中转站实测所有模型均不返回 reasoning_tokens / reasoning summary；
+                    // 首次确认后提示一次，避免用户误以为 Aaim 关掉了深度思考。
+                    if (Providers.is4sApi(cfg.baseUrl) && !warned4sNoThinking) {
+                        val ai = resp.aiMessage()
+                        val hasThinking = outcome.thinking.isNotBlank() || outcome.thinkingStreamed ||
+                            ai?.thinking()?.isNotBlank() == true
+                        if (!hasThinking) {
+                            warned4sNoThinking = true
+                            notice(turn, emit, "warn",
+                                "当前 4sAPI 中转站没有返回深度思考（实测 reasoning_tokens=0，不提供思考摘要）；" +
+                                    "对话与工具不受影响，如需可见思考过程请切换到支持思考的官方接口。")
+                        }
+                    }
                 } catch (t: Throwable) {
                     if (turn.stopped.get() || t is kotlinx.coroutines.CancellationException) throw t
                     // 个别接口要求历史完整 reasoning_content 时，恢复完整历史思考重试一次。

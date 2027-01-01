@@ -2184,3 +2184,17 @@ window.AAIM_I18N_EXTRA = {
   for (var l in add) if (window.AAIM_I18N && window.AAIM_I18N[l])
     for (var k in add[l]) window.AAIM_I18N[l][k] = add[l][k];
 })();
+
+
+/* 中转站不返回深度思考提示 */
+(function () {
+  var add = {
+    zh: { "relay.thinkHint": "当前 4sAPI 中转站实测不返回深度思考内容（reasoning_tokens=0）；对话与工具正常，如需可见思考请切换到支持思考的官方接口。" },
+    en: { "relay.thinkHint": "This 4sAPI relay returns no reasoning (reasoning_tokens=0). Chat and tools still work; switch to an official reasoning-capable endpoint to see thinking." },
+    ja: { "relay.thinkHint": "現在の 4sAPI 中継は深度思考を返しません（reasoning_tokens=0）。対話とツールは動作します；思考を表示するには公式の推理対応 API へ切り替えてください。" },
+    fr: { "relay.thinkHint": "Ce relais 4sAPI ne renvoie aucun contenu de raisonnement (reasoning_tokens=0). Chat et outils fonctionnent ; passez à une API officielle avec raisonnement pour le voir." },
+    es: { "relay.thinkHint": "Este relé 4sAPI no devuelve razonamiento (reasoning_tokens=0). Chat y herramientas siguen funcionando; cambia a un endpoint oficial con razonamiento para verlo." }
+  };
+  for (var l in add) if (window.AAIM_I18N && window.AAIM_I18N[l])
+    for (var k in add[l]) window.AAIM_I18N[l][k] = add[l][k];
+})();
