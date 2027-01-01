@@ -525,23 +525,34 @@ class Tools(@Volatile var cfg: Config, private val platform: Platform) {
         val turnId = currentTurnId()
         val sid = currentSid()
         data class CmdItem(val cmd: String, val workdir: String, val timeout: Int, val fullOutput: Boolean)
-        val items = runCatching {
-            val el = Json.parseToJsonElement(commands)
-            if (el !is JsonArray) return "ERROR: commands 必须是 JSON 数组"
-            el.map { e ->
-                when (e) {
-                    is JsonPrimitive -> CmdItem(e.content, "", timeoutSec, fullOutput)
-                    is JsonObject -> CmdItem(
-                        e["cmd"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                        e["workdir"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                        e["timeout_sec"]?.jsonPrimitive?.intOrNull ?: timeoutSec,
-                        e["full_output"]?.jsonPrimitive?.booleanOrNull == true || fullOutput,
-                    )
-                    else -> CmdItem("", "", timeoutSec, fullOutput)
-                }
+        // 模型偶尔把整段 shell 脚本直接塞进 commands（不是 JSON 数组）。
+        // 绝不因此报「JSON 解析失败」白白浪费一轮：原样交给 bash 一次执行，保留续行 \、管道等语义。
+        fun parseOne(e: kotlinx.serialization.json.JsonElement): CmdItem = when (e) {
+            is JsonPrimitive -> CmdItem(e.content, "", timeoutSec, fullOutput)
+            is JsonObject -> CmdItem(
+                e["cmd"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                e["workdir"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                e["timeout_sec"]?.jsonPrimitive?.intOrNull ?: timeoutSec,
+                e["full_output"]?.jsonPrimitive?.booleanOrNull == true || fullOutput,
+            )
+            else -> CmdItem("", "", timeoutSec, fullOutput)
+        }
+        val parsed = runCatching {
+            when (val el = Json.parseToJsonElement(commands.trim())) {
+                is JsonArray -> el.map(::parseOne)
+                is JsonObject, is JsonPrimitive -> listOf(parseOne(el))
+                else -> emptyList()
             }
-        }.getOrElse { return "ERROR: commands 解析失败：${it.message}" }
-        if (items.isEmpty() || items.size > 16) return "ERROR: commands 数量必须 1–16"
+        }.getOrNull()
+        if (parsed == null || parsed.isEmpty()) {
+            if (commands.isBlank()) return "ERROR: commands 不能为空"
+            val out = asTurn(turnId, sid) {
+                runShell(commands, timeoutSec, fullOutput, "", false)
+            }
+            return "原始 shell 脚本（按单次 shell 执行，未拆分并行）：\n$out"
+        }
+        val items = parsed
+        if (items.size > 16) return "ERROR: commands 数量必须 1–16"
         if (items.any { it.cmd.isBlank() }) return "ERROR: 每条命令都要有非空 cmd"
 
         val pool = java.util.concurrent.Executors.newFixedThreadPool(
