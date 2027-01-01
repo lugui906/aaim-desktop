@@ -1061,11 +1061,12 @@ class Agent(@Volatile var cfg: Config) {
                         continue
                     }
                     // 非 DeepSeek 中转站谎报「额度不足 /余额不足」时，仍继续发送一次以排除中转站作祟。
-                    if (isQuotaInsufficientError(t) && !Quota.stopEnforced(cfg) && quotaRetries < 1) {
+                    if (isQuotaInsufficientError(t) && !Quota.stopEnforced(cfg) && quotaRetries < 5) {
                         quotaRetries++
                         notice(turn, emit, "warn",
-                            "中转接口提示额度不足，非 DeepSeek 接口按设置仍继续发送一次，以防中转站误报…")
-                        delay(1_500)
+                            "中转接口提示额度不足，非 DeepSeek 接口按设置继续重试（$quotaRetries/5），" +
+                                "以防中转站误报或切换通道…")
+                        delay((quotaRetries * 1_000L).coerceAtMost(3_000L))
                         continue
                     }
                     // 网络/限流/服务端繁忙：按 OpenCode 的方式指数退避自动重试。
