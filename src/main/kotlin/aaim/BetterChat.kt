@@ -283,11 +283,12 @@ object BetterChat {
         val q = question.trim()
         if (q.isBlank()) return "ERROR: Better-chat 缺少 question"
         if (!cfg.betterChatEnabled) return "ERROR: 深度回答（BetterChat）已在设置中关闭，请在设置里打开或切回 Agent 模式。"
-        val prov = Providers.resolve(cfg.baseUrl, cfg.model, cfg.provider)
-        val deepSeekApi = Providers.isDeepSeek(prov, cfg.baseUrl) ||
+        val betterModel = cfg.modelFor("better_chat")
+        val prov = Providers.resolve(cfg.baseUrl, betterModel, cfg.provider)
+        val baseIsDeepSeek = Providers.isDeepSeek(prov, cfg.baseUrl) ||
             cfg.provider.lowercase().contains("deepseek") ||
-            cfg.baseUrl.contains("deepseek", true) ||
-            cfg.model.lowercase().contains("deepseek")
+            cfg.baseUrl.contains("deepseek", true)
+        val deepSeekApi = baseIsDeepSeek && betterModel.lowercase().contains("deepseek")
         val base = cfg.baseUrl.trim().trimEnd('/')
         val key = cfg.apiKey.trim()
         if (key.isBlank()) return "ERROR: Better-chat 没有可用的 API Key"
@@ -300,7 +301,6 @@ object BetterChat {
         val deep = !voice
         val system = buildString {
             append(BuiltinPrompts.betterChat)
-            if (deep) append("\n\n").append(BuiltinPrompts.betterChatDeep)
             append("\n\n").append(UserMeta.block(cfg)).append(Resources.promptBlock())
             append("\n\n【能力边界】你不能直接操作用户的电脑。")
             append("如果任务既需要你回答/生成内容（例如按图片参考答案、整理文本、写方案），又需要实际操作电脑，")
@@ -320,7 +320,7 @@ object BetterChat {
                 "纯操作没有内容时只输出 __AIM_SWITCH_AGENT__；纯知识问答/解释/写作/代码示例不要输出。不要假装完成。")
         }
         if (!deepSeekApi) {
-            return runGeneric(cfg, system, q, context, deepThink, images, voice, thinking, answerDelta, progress)
+            return runGeneric(cfg, betterModel, system, q, context, deepThink, images, voice, thinking, answerDelta, progress)
         }
         var inputBudget = MAX_INPUT_TOKENS
         var root: JsonObject? = null
@@ -344,7 +344,7 @@ object BetterChat {
             progress("Better-chat 正在使用 DeepSeek 服务端联网（自动规划搜索词/阅读链接）……")
 
             val body = buildJsonObject {
-                put("model", "deepseek-flash")
+                put("model", betterModel)
                 put("input", input)
                 put("instructions", system)
                 put("tools", buildJsonArray {
@@ -365,7 +365,7 @@ object BetterChat {
                 put("max_tool_calls", if (voice) 3 else 8)
                 put("max_output_tokens", if (voice) 800 else 393216)
             }
-            RequestLog.logRaw("betterchat", body, "", "deepseek-flash")
+            RequestLog.logRaw("betterchat", body, "", betterModel)
 
             lastError.remove()
             // 先走 SSE：搜索词/阅读链接/思考摘要边发生边 progress，前端实时显示。
@@ -465,6 +465,7 @@ object BetterChat {
     /** 通用 OpenAI 兼容 /chat/completions 路径（OpenAI / Qwen / Moonshot / GLM / Ollama 等）。 */
     private fun runGeneric(
         cfg: Config,
+        betterModel: String,
         system: String,
         q: String,
         context: String,
@@ -510,7 +511,7 @@ object BetterChat {
             append(q)
             if (searchCtx.isNotBlank()) append("\n\n【检索资料（供参考，引用时标注来源 URL）】\n").append(searchCtx)
         }
-        val genericSystem = system + "\n\n【通用模型模式】当前通过 OpenAI 兼容 /chat/completions 接口调用 " + cfg.model +
+        val genericSystem = system + "\n\n【通用模型模式】当前通过 OpenAI 兼容 /chat/completions 接口调用 " + betterModel +
             "；如提供了【检索资料】，请基于资料回答并在正文引用来源；不要声称调用了不可用的服务端搜索工具。"
         val userContent: JsonElement = if (imagesLimit.isEmpty()) JsonPrimitive(userText) else buildJsonArray {
             add(buildJsonObject { put("type", "text"); put("text", userText) })
@@ -526,12 +527,12 @@ object BetterChat {
             add(buildJsonObject { put("role", "user"); put("content", userContent) })
         }
         val body = buildJsonObject {
-            put("model", cfg.model)
+            put("model", betterModel)
             put("messages", messages)
             put("stream", true)
         }
-        RequestLog.logRaw("betterchat", body, "", cfg.model)
-        progress("Better-chat 正在请求 ${cfg.model}…")
+        RequestLog.logRaw("betterchat", body, "", betterModel)
+        progress("Better-chat 正在请求 ${betterModel}…")
         val streamed = streamChatCompletions(url, key, body, thinking, answerDelta)
         if (streamed != null && streamed.answer.isNotBlank()) {
             return buildReport(streamed.reasons, queries, sources, streamed.answer)
@@ -824,13 +825,6 @@ object BetterChat {
 private object BuiltinPrompts {
     val betterChat = """
         你是 Better-chat，一个高精度研究型问答子模型。你没有电脑操作能力，只负责回答问题。
-        推理纪律（最重要）：
-        1. 先拆解再检索：要回答什么、已知什么、还缺什么。能在推理中解决的，不要用搜索/读图代替思考。
-        2. 工具只补充缺失信息。每次调用前问自己："这条新信息会改变结论吗？" 不会就不要调用。
-        3. 工具不是思考的替代品。同一个查询不要重复搜，同一个页面/图片不要重复读或反复放大；图片已经随问题给出，就直接看、直接推理。
-        4. 信息足够立即停止工具调用，比较来源、处理冲突、排除错误项，再给结论。不要为了凑来源而堆链接。
-        5. 回答前自检：结论是否有证据、是否回答了真正的问题、有没有把推测写成事实。
-        6. 思考过程不要写进最终答案；正文只给结论、证据、来源和必要说明，不要写“我认为/让我想/等等/实际上”。
         回答结构（必须）：
         - 第一句直接给结论/精华，不要先列检索词、来源或分析过程。
         - 然后给 2–4 条最关键证据，按重要性排序；次要细节省略或放最后。
@@ -849,10 +843,4 @@ private object BuiltinPrompts {
         - 不展示无意义的客套话，不重复用户问题。
     """.trimIndent()
 
-    val betterChatDeep = """
-        深度思考模式：
-        - 先在内部拆解问题、列假设、找反例、复核证据，再输出最终答案。
-        - 只在关键分叉处继续检索；信息足够就收束，不要反复搜索或读取同一材料。
-        - 只输出必要的推理摘要，不要输出冗长的隐藏思维链。
-    """.trimIndent()
 }

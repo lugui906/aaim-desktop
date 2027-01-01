@@ -9,6 +9,18 @@ class Config(val path: String, @Volatile var root: JsonObject) {
     val baseUrl: String get() = root["base_url"]?.jsonPrimitive?.contentOrNull.orEmpty()
     val apiKey: String get() = root["api_key"]?.jsonPrimitive?.contentOrNull.orEmpty()
     val model: String get() = root["model"]?.jsonPrimitive?.contentOrNull.orEmpty()
+    /** 各功能独立模型（better_chat/summary/memory/title/suggestions/subagent/automation）；留空跟随主模型。 */
+    val featureModels: Map<String, String>
+        get() {
+            val o = root["feature_models"] as? JsonObject ?: return emptyMap()
+            val out = LinkedHashMap<String, String>()
+            o.forEach { (k, v) ->
+                val m = v.jsonPrimitive.contentOrNull?.trim().orEmpty()
+                if (m.isNotBlank() && k in FEATURE_MODEL_KEYS) out[k] = m
+            }
+            return out
+        }
+    fun modelFor(feature: String): String = featureModels[feature]?.takeIf { it.isNotBlank() } ?: model
     val maxTokens: Int get() = root["max_tokens"]?.jsonPrimitive?.intOrNull ?: 393_216
     /** 价格显示小数位数（0–8，默认 4）：只影响界面/成本统计里的价格格式。 */
     val priceDecimals: Int get() = (root["price_decimals"]?.jsonPrimitive?.intOrNull ?: 4).coerceIn(0, 8)
@@ -183,3 +195,6 @@ class Config(val path: String, @Volatile var root: JsonObject) {
         }
     }
 }
+
+
+val FEATURE_MODEL_KEYS: List<String> = listOf("better_chat", "summary", "memory", "title", "suggestions", "subagent", "automation")
