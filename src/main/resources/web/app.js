@@ -4964,6 +4964,7 @@ async function loadAutoTab() {
 }
 
 let hbScratchRev = 0;
+let hbLastServerScratch = "";
 let hbDirty = false;
 document.addEventListener("input", e => {
     if (e.target && e.target.id && e.target.id.startsWith("hb") && e.target.id !== "hbEnabled") hbDirty = true;
@@ -4998,6 +4999,7 @@ function fillHeartbeat(hb, force = false) {
     const sc = document.getElementById("hbScratch"); if (sc && edit) sc.value = hb.scratch == null ? "" : String(hb.scratch);
     if (edit) {
         hbScratchRev = Number(hb.scratch_revision) || 0;
+        hbLastServerScratch = hb.scratch == null ? "" : String(hb.scratch);
         const revEl = document.getElementById("hbScratchRev"); if (revEl) revEl.textContent = "rev " + hbScratchRev;
     }
     const skip = document.getElementById("hbSkipEmpty"); if (skip && edit) skip.checked = !!hb.skip_if_scratch_empty;
@@ -5127,8 +5129,20 @@ document.addEventListener("click", async (e) => {
                 }),
             });
             if (d.status) fillHeartbeat(d.status, true);
-            if (d.ok === false) toast(d.error || "保存失败");
-            else { hbDirty = false; toast("心跳设置已保存"); }
+            if (d.ok === false) {
+                const msg = d.error || "保存失败";
+                if (/版本冲突/.test(msg) && d.status) {
+                    // 后台心跳刚写入了新留言：同步 revision；若用户未改留言则一并刷新，避免反复冲突。
+                    hbScratchRev = Number(d.status.scratch_revision) || hbScratchRev;
+                    const sc = $("#hbScratch");
+                    const serverScratch = d.status.scratch == null ? "" : String(d.status.scratch);
+                    if (sc && sc.value === hbLastServerScratch) sc.value = serverScratch;
+                    hbLastServerScratch = serverScratch;
+                    const revEl = document.getElementById("hbScratchRev");
+                    if (revEl) revEl.textContent = "rev " + hbScratchRev;
+                    toast("心跳留言刚被后台更新，已同步版本号，请再点一次保存");
+                } else toast(msg);
+            } else { hbDirty = false; toast("心跳设置已保存"); }
         } catch (err) { toast("保存失败：" + err.message); }
     } else if (t.id === "hbRun") {
         try {

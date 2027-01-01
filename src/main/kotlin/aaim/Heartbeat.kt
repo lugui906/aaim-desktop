@@ -311,28 +311,24 @@ object Heartbeat {
         // session
         patch["session"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotBlank() }?.let { cur["session"] = JsonPrimitive(it) }
 
-        // scratch（revision-guarded）
+        // scratch（revision-guarded）：后台心跳会自己更新 scratch/revision，
+        // 前端只改间隔/提示等字段时仍会带回旧 scratch；内容没变就绝不能因 revision 过期而拒绝保存。
         if (patch.containsKey("scratch") || patch["clear_scratch"]?.jsonPrimitive?.booleanOrNull == true) {
             val currentRev = Automation.scratchRevision(j)
+            val currentContent = Automation.scratchOf(j) ?: ""
             val expected = patch["scratch_revision"]?.jsonPrimitive?.intOrNull
                 ?: patch["expectedRevision"]?.jsonPrimitive?.intOrNull
-            if (expected != null && expected.toLong() != currentRev) {
-                lastError = "scratch 版本冲突：当前 revision=$currentRev，请重新读取后再保存"
-            } else {
-                val clear = patch["clear_scratch"]?.jsonPrimitive?.booleanOrNull == true || patch["scratch"] is JsonNull
-                if (clear) {
-                    cur.remove("scratch")
-                    cur["scratchRevision"] = JsonPrimitive(currentRev + 1)
-                } else {
-                    val content = patch["scratch"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                    if (content.length > MAX_SCRATCH_CHARS) {
-                        lastError = "scratch 超过上限（256 KiB = $MAX_SCRATCH_CHARS 字符）"
-                    } else {
-                        cur["scratch"] = JsonPrimitive(content)
-                        cur["scratchRevision"] = JsonPrimitive(currentRev + 1)
-                    }
-                }
+            val clear = patch["clear_scratch"]?.jsonPrimitive?.booleanOrNull == true || patch["scratch"] is JsonNull
+            val content = if (clear) "" else patch["scratch"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            if (expected != null && expected.toLong() != currentRev && content != currentContent) {
+                lastError = "scratch 版本冲突：后台心跳已更新留言（当前 revision=$currentRev），请重新读取后再保存"
+            } else if (content.length > MAX_SCRATCH_CHARS) {
+                lastError = "scratch 超过上限（256 KiB = $MAX_SCRATCH_CHARS 字符）"
+            } else if (content != currentContent) {
+                if (clear) cur.remove("scratch") else cur["scratch"] = JsonPrimitive(content)
+                cur["scratchRevision"] = JsonPrimitive(currentRev + 1)
             }
+            // 内容一致：保持原 scratch 与 revision 不变，其它字段照常保存。
         }
 
         // skipIfScratchEmpty
