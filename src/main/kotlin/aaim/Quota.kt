@@ -256,11 +256,19 @@ object Quota {
         threshold.toString(),
     ).joinToString("|")
 
-    private fun supportsStop(cfg: Config): Boolean {
+    /**
+     * 余额停止线只对 DeepSeek 官方接口生效。
+     * 非 DeepSeek / 中转站经常没有可信余额接口或故意谎报额度不足，
+     * 绝不能据此预先拦截请求——照常发送，让真实模型响应决定结果。
+     */
+    fun stopEnforced(cfg: Config): Boolean {
+        val base = cfg.baseUrl.lowercase()
+        if (base.contains("api.deepseek.com")) return true
         val provider = Providers.resolve(cfg.baseUrl, cfg.model, cfg.provider)?.id
-            ?: inferProvider(cfg.baseUrl)
-        return provider in setOf("deepseek", "moonshot", "openrouter", "openai")
+        return provider == "deepseek" && base.contains("deepseek")
     }
+
+    private fun supportsStop(cfg: Config): Boolean = stopEnforced(cfg)
 
     private fun statusOf(r: Result, threshold: Double): StopStatus {
         val amount = r.available

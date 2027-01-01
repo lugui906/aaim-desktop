@@ -2170,3 +2170,17 @@ window.AAIM_I18N_EXTRA = {
   for (var l in add) if (window.AAIM_I18N && window.AAIM_I18N[l])
     for (var k in add[l]) window.AAIM_I18N[l][k] = add[l][k];
 })();
+
+
+/* 余额停止线仅对 DeepSeek 官方接口生效 */
+(function () {
+  var add = {
+    zh: { "balance.stopHint": "仅对 DeepSeek 官方接口生效；非 DeepSeek 中转站即使提示额度不足也会继续发送，避免中转站误报拦截。" },
+    en: { "balance.stopHint": "Only enforced for the official DeepSeek API. Non-DeepSeek relays are always tried even if they report insufficient quota, to avoid false relay blocks." },
+    ja: { "balance.stopHint": "DeepSeek 公式 API のみ適用。他の中継サービスが残高不足を返しても誤検知を避けるため送信を継続します。" },
+    fr: { "balance.stopHint": "Appliqué uniquement à l'API officielle DeepSeek. Les relais non-DeepSeek sont toujours essayés même s'ils signalent un quota insuffisant." },
+    es: { "balance.stopHint": "Solo se aplica a la API oficial de DeepSeek. Los relés no DeepSeek siempre se intentan aunque informen de saldo insuficiente." }
+  };
+  for (var l in add) if (window.AAIM_I18N && window.AAIM_I18N[l])
+    for (var k in add[l]) window.AAIM_I18N[l][k] = add[l][k];
+})();

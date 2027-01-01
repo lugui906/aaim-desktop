@@ -813,6 +813,7 @@ class Agent(@Volatile var cfg: Config) {
             var emptyRetries = 0
             var netRetries = 0
             var netRetriesTotal = 0
+            var quotaRetries = 0
             var toolSeq = 0
             var toolsDisabled = false
             var htmlBaseFixTried = false
@@ -910,7 +911,7 @@ class Agent(@Volatile var cfg: Config) {
                 if (turn.stopped.get()) { notice(turn, emit, "stop", "（已停止）"); return }
                 // 余额停止线：只读后台缓存，绝不阻塞用户发送；缓存过期由
                 // Quota 自己异步刷新。查不到余额时放行，由模型接口报错。
-                if (cfg.balanceStop > 0.0) {
+                if (cfg.balanceStop > 0.0 && Quota.stopEnforced(cfg)) {
                     val balance = Quota.cachedStop(cfg)
                     if (balance.blocked) {
                         balanceStopped = true
@@ -966,6 +967,7 @@ class Agent(@Volatile var cfg: Config) {
                             // 接口返回 HTML（例如 base_url 漏了 /v1 命中代理首页）时不要再退一次同步请求，
                             // 那只会对同一个 HTML 页面重复报错一次。
                             if (isHtmlResponseError(t) || isReasoningEffortToolsError(t) ||
+                                isQuotaInsufficientError(t) ||
                                 responsesModels.contains(responsesKey(turnModel)) || isRetryableModelError(t)
                             ) throw t
                             // 个别接口不支持流式：退回同步（新客户端）
@@ -1051,6 +1053,14 @@ class Agent(@Volatile var cfg: Config) {
                         notice(turn, emit, "warn",
                             "工具参数连续 $MAX_JSON_RETRIES 次不是合法 JSON，已临时收起工具，改为文字回答。")
                         msgs.add(UserMessage.from(jsonGiveUpHint("")))
+                        continue
+                    }
+                    // 非 DeepSeek 中转站谎报「额度不足 /余额不足」时，仍继续发送一次以排除中转站作祟。
+                    if (isQuotaInsufficientError(t) && !Quota.stopEnforced(cfg) && quotaRetries < 1) {
+                        quotaRetries++
+                        notice(turn, emit, "warn",
+                            "中转接口提示额度不足，非 DeepSeek 接口按设置仍继续发送一次，以防中转站误报…")
+                        delay(1_500)
                         continue
                     }
                     // 网络/限流/服务端繁忙：按 OpenCode 的方式指数退避自动重试。
@@ -1466,32 +1476,41 @@ class Agent(@Volatile var cfg: Config) {
                     "**执行失败**：" + prettyError(error) + if (hint.isEmpty()) "" else "\n$hint")
             }
         } finally {
-            tools.setSuggestSink(turn.id, null)
-            val suggestions = if (balanceStopped) emptyList()
-            else pendingSuggestions.toList().ifEmpty { BetterChat.autoNextActions(finalAnswer) }
-            suggestions.forEach { (label, msg) ->
-                runCatching {
-                    send(turn, emit, json.encodeToString(JsonObject.serializer(), buildJsonObject {
-                        put("aim_suggest", buildJsonObject {
-                            put("label", label)
-                            put("message", msg)
-                            put("ts", System.currentTimeMillis())
-                        })
-                    }))
-                    send(turn, emit, "\n")
-                }
-            }
-            tools.clearTurnImages(turn.id)
-            // after_turn 只做通知/副作用，不阻塞本轮收尾，也不改写已经流式发送的回答。
-            val answerNow = finalAnswer
-            val wasOk = !failed
-            val sidNow = turn.sid
-            kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
-                runCatching { Plugins.afterTurn(sidNow, answerNow, wasOk) }
-            }
-            running.set(false)
-            currentTurn.compareAndSet(turn, null)
+            finishTurn(turn, emit, pendingSuggestions, balanceStopped, finalAnswer)
         }
+    }
+
+    private fun finishTurn(
+        turn: Turn,
+        emit: (String) -> Boolean,
+        pendingSuggestions: List<Pair<String, String>>,
+        balanceStopped: Boolean,
+        finalAnswer: String,
+    ) {
+        tools.setSuggestSink(turn.id, null)
+        val suggestions = if (balanceStopped) emptyList()
+        else pendingSuggestions.toList().ifEmpty { BetterChat.autoNextActions(finalAnswer) }
+        suggestions.forEach { (label, msg) ->
+            runCatching {
+                send(turn, emit, json.encodeToString(JsonObject.serializer(), buildJsonObject {
+                    put("aim_suggest", buildJsonObject {
+                        put("label", label)
+                        put("message", msg)
+                        put("ts", System.currentTimeMillis())
+                    })
+                }))
+                send(turn, emit, "\n")
+            }
+        }
+        tools.clearTurnImages(turn.id)
+        // after_turn 只做通知/副作用，不阻塞本轮收尾，也不改写已经流式发送的回答。
+        val wasOk = !failed
+        val sidNow = turn.sid
+        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+            runCatching { Plugins.afterTurn(sidNow, finalAnswer, wasOk) }
+        }
+        running.set(false)
+        currentTurn.compareAndSet(turn, null)
     }
 
     /**
@@ -1541,8 +1560,12 @@ class Agent(@Volatile var cfg: Config) {
         return when {
             m.contains("insufficient") || m.contains("余额") || m.contains("quota") ||
                 m.contains("exceeded your current") ->
-                "\n> 账户余额或额度不足。充值后直接重发这条消息即可，不用重启。\n" +
-                    "> 也可以在设置 → 接口与密钥里换成别的厂商预设。\n"
+                if (!Quota.stopEnforced(cfg))
+                    "\n> 中转接口持续返回额度不足，已按设置继续发送尝试仍被拒绝；" +
+                        "请核对中转站通道、Key 或实际余额（非 DeepSeek 接口不启用余额预拦截）。\n"
+                else
+                    "\n> 账户余额或额度不足。充值后直接重发这条消息即可，不用重启。\n" +
+                        "> 也可以在设置 → 接口与密钥里换成别的厂商预设。\n"
             m.contains("401") || m.contains("unauthorized") || m.contains("invalid api key") ||
                 m.contains("incorrect api key") ->
                 "\n> API Key 无效或已过期。请到设置 → 接口与密钥重新填一次。\n"
@@ -1671,6 +1694,18 @@ class Agent(@Volatile var cfg: Config) {
         val a = r.arguments()
         if (a.isBlank()) return true
         return runCatching { json.parseToJsonElement(a) is JsonObject }.getOrDefault(false)
+    }
+
+    /** 接口返回的额度 / 余额不足提示。 */
+    private fun isQuotaInsufficientError(t: Throwable): Boolean {
+        var c: Throwable? = t
+        var depth = 0
+        while (c != null && depth++ < 8) {
+            val m = (c.message ?: "").lowercase()
+            if (listOf("insufficient", "quota", "balance", "余额", "额度").any { m.contains(it) }) return true
+            c = c.cause
+        }
+        return false
     }
 
     /** 中转站拒绝 reasoning_effort + tools 同传（提示改用 /v1/responses 或 reasoning_effort=none）。 */
