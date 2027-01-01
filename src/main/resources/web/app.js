@@ -3968,6 +3968,28 @@ if (unlimitedModeSeg) unlimitedModeSeg.addEventListener("change", async () => {
         } catch (e) { toast("开启失败：" + ((e && e.message) || e)); }
     });
 })();
+function fillTaskbarIcon() {
+    const v = (config && config.taskbar_icon) || "v2";
+    document.querySelectorAll(".taskbar-icon-card").forEach(b => {
+        const on = b.dataset.icon === v;
+        b.classList.toggle("selected", on);
+        b.setAttribute("aria-pressed", String(on));
+    });
+    const fav = document.querySelector('link[rel="icon"]');
+    if (fav) fav.href = "/api/icon/png?v=" + encodeURIComponent(v);
+}
+(function bindTaskbarIconUi() {
+    document.querySelectorAll(".taskbar-icon-card").forEach(b =>
+        b.addEventListener("click", async () => {
+            try {
+                const d = await api("/api/icon", { method: "POST", body: JSON.stringify({ version: b.dataset.icon }) });
+                if (d && d.ok === false) { toast(d.error || "切换失败"); return; }
+                config.taskbar_icon = (d && d.version) || b.dataset.icon;
+                fillTaskbarIcon();
+                toast((typeof t === "function" ? t("taskbar.saved") : "") || "任务栏图标已切换");
+            } catch (e) { toast("切换失败：" + ((e && e.message) || e)); }
+        }));
+})();
 function fillImageGen() {
     const base = document.getElementById("imageGenBaseInput");
     if (base && document.activeElement !== base) base.value = config.image_gen_base || "";
@@ -4117,7 +4139,7 @@ if (uiLangEl) {
         persistConfig();
         try { applyI18n(); } catch (e) { }
         try { refreshLabStats(); } catch (e) { }
-        try { fillToolApi(); fillImageGen(); fillFeatureModels(); } catch (e) { }
+        try { fillToolApi(); fillImageGen(); fillFeatureModels(); fillTaskbarIcon(); } catch (e) { }
         toast("界面语言 / Language: " + uiLangEl.value);
     });
 }
@@ -4524,7 +4546,7 @@ function setSettingsTab(tab) {
     const content = document.getElementById("settingsContent");
     if (content) content.scrollTop = 0;
     applyQuickToggles();
-    try { fillToolApi(); fillImageGen(); } catch (e) { }
+    try { fillToolApi(); fillImageGen(); fillTaskbarIcon(); } catch (e) { }
     try { fillFeatureModels(); } catch (e) { }
     try { fillFeatureModels(); } catch (e) { }
     if (tab === "api") {
@@ -5979,7 +6001,7 @@ async function checkForUpdate() {
     } catch (e) { }
     try { applyI18n(); } catch (e) { }
     try { renderUnlimitedBadge(); } catch (e) { }
-    try { fillToolApi(); fillImageGen(); } catch (e) { }
+    try { fillToolApi(); fillImageGen(); fillTaskbarIcon(); } catch (e) { }
     if (!config.engine) config.engine = "chat";
     // 半屏 / 窄窗口启动时侧栏默认收起，避免抽屉直接盖住正文。
     if (window.innerWidth <= 760) config.sidebar_open = false;

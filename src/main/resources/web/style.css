@@ -4249,3 +4249,17 @@ html[data-theme="dark"] .artifact-name { color: #9dc0ff; }
 .hidden { display: none !important; }
 
 #imageGenPreview .msg-image { display:block; max-width:min(340px,100%); max-height:340px; border-radius:10px; margin-top:10px; cursor:zoom-in; }
+
+.taskbar-icons { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.taskbar-icon-card {
+    display:flex; align-items:center; gap:10px; padding:10px; border:2px solid transparent;
+    border-radius:10px; background:rgba(30,136,229,.035); color:var(--text);
+    font:inherit; font-size:12.5px; font-weight:600; text-align:left; cursor:pointer;
+}
+.taskbar-icon-card img {
+    width:40px; height:40px; flex:0 0 auto; border-radius:9px;
+    box-shadow:0 1px 4px rgba(0,0,0,.18);
+}
+.taskbar-icon-card.selected, .taskbar-icon-card[aria-pressed="true"] {
+    border-color:var(--blue,#1e88e5); background:rgba(30,136,229,.11);
+}

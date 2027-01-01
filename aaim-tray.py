@@ -31,6 +31,33 @@ SHELL_PIDFILE = os.path.join("/tmp", f"aaim-shell-{os.getuid()}.pid")
 
 _indicator = None
 _status_icon = None
+USER_ICON = os.path.join(os.path.expanduser("~"), ".aaim", "taskbar-icon.png")
+_icon_path = None
+_icon_mtime = 0
+
+
+def tray_icon_path():
+    """后端按设置写入 ~/.aaim/taskbar-icon.png；没有时回退安装目录图标。"""
+    if os.path.isfile(USER_ICON):
+        return USER_ICON
+    p = os.path.join(ROOT, "installer", "aaim.png")
+    return p if os.path.isfile(p) else "aaim"
+
+
+def sync_tray_icon():
+    global _icon_path, _icon_mtime
+    path = tray_icon_path()
+    mtime = os.path.getmtime(path) if os.path.isfile(path) else 0
+    if path == _icon_path and mtime == _icon_mtime:
+        return
+    _icon_path, _icon_mtime = path, mtime
+    try:
+        if _indicator is not None:
+            _indicator.set_icon(path)
+        elif _status_icon is not None:
+            _status_icon.set_from_file(path)
+    except Exception:
+        pass
 
 
 def healthy():
@@ -132,11 +159,11 @@ def main():
 
     start_backend()
     menu = build_menu()
-    icon_path = os.path.join(ROOT, "installer", "aaim.png")
-    if not os.path.isfile(icon_path):
-        icon_path = "aaim"
+    icon_path = tray_icon_path()
 
     global _indicator, _status_icon
+    _icon_path = icon_path
+    _icon_mtime = os.path.getmtime(icon_path) if os.path.isfile(icon_path) else 0
     try:
         gi.require_version("AyatanaAppIndicator3", "0.1")
         from gi.repository import AyatanaAppIndicator3 as AppIndicator3
@@ -151,6 +178,8 @@ def main():
         _status_icon.connect("activate", lambda *_: open_window())
         _status_icon.connect("popup-menu", lambda icon, button, t: menu.popup(None, None, None, None, button, t))
 
+    # 图标两版切换：后端改写 ~/.aaim/taskbar-icon.png 后 2 秒内即时换图标
+    GLib.timeout_add_seconds(2, lambda: (sync_tray_icon() or True))
     # 后端挂了就拉起；窗口关闭后托盘继续存在
     GLib.timeout_add_seconds(5, lambda: (start_backend() or True))
     Gtk.main()

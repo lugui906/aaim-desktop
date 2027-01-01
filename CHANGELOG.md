@@ -1,5 +1,13 @@
 # Aaim 更新日志
 
+## 1.4.88
+
+- **裁字标后的新版任务栏图标 + 两版切换**：将新图稿裁为独立 `104x104` 图标（墨黑 A 轮廓 + 蓝色折线，附浅色圆角底板以适配深色任务栏），作为默认新版 `v2`；同时保留上一版蓝色渐变 A+箭头 `v1`。
+  - 设置 → 外观新增「任务栏图标」双卡片预览与一键切换，切换后更新 `/api/icon` 配置、用户级 hicolor 图标、`~/.aaim/taskbar-icon.png`（Linux `aaim-tray.py` 轮询即时换图标）与 `~/.aaim/taskbar-icon.ico`（Windows Shell 轮询即时换托盘图标）。
+  - 支持 `/api/icon`、`/api/icon/png?v=v1|v2`，Web 标签页 favicon 随所选版本同步。
+  - Windows 托盘 `Aaim.exe` 已同步支持实时切换；Android 启动器图标仍为 1.0.99 蓝色渐变版。
+
+
 ## 1.4.87
 
 - **全平台启用新图标**：统一替换为 `/home/l/aaim-icons/aaim.svg`（蓝色渐变圆角底座 + 白色 A 与右向箭头）生成的 PNG / ICO / Android mipmap 启动图标；Linux 桌面菜单与系统图标、Windows exe/MSI 图标、Android 启动器与 Web PWA/favicon 同步更新。

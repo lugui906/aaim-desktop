@@ -491,6 +491,19 @@
 
                 <!-- ===== 外观 ===== -->
                 <div id="setTabLook" role="tabpanel" class="hidden">
+                    <label class="lbl-spaced lbl" data-i18n="taskbar.title">任务栏图标</label>
+                    <div class="taskbar-icons" id="taskbarIconChoices">
+                        <button type="button" class="taskbar-icon-card" data-icon="v1" aria-pressed="false">
+                            <img src="/api/icon/png?v=v1" alt="蓝色渐变">
+                            <span data-i18n="taskbar.v1">蓝色渐变（旧版）</span>
+                        </button>
+                        <button type="button" class="taskbar-icon-card" data-icon="v2" aria-pressed="true">
+                            <img src="/api/icon/png?v=v2" alt="线稿 A 新版">
+                            <span data-i18n="taskbar.v2">线稿 A（新版）</span>
+                        </button>
+                    </div>
+                    <div class="settings-hint settings-hint-sm muted" data-i18n="taskbar.hint">切换后系统托盘 / 任务栏图标即时更新；若桌面未立刻刷新，重开 Aaim 即可。</div>
+
                     <label class="lbl" data-i18n="ue848ddd482">主题</label>
                     <div class="seg" id="themeSeg">
                         <button class="chip seg-item" data-theme-mode="auto" data-i18n="uf4bbd91f79">跟随系统</button>

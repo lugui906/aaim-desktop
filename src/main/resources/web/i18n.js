@@ -2098,3 +2098,27 @@ window.AAIM_I18N_EXTRA = {
   }
 })();
 
+
+
+/* 任务栏图标两版切换 */
+(function () {
+  var add = {
+    zh: { "taskbar.title": "任务栏图标", "taskbar.v1": "蓝色渐变（旧版）", "taskbar.v2": "线稿 A（新版）",
+          "taskbar.hint": "切换后系统托盘 / 任务栏图标即时更新；若桌面未立刻刷新，重开 Aaim 即可。",
+          "taskbar.saved": "任务栏图标已切换", "taskbar.failed": "切换失败" },
+    en: { "taskbar.title": "Taskbar icon", "taskbar.v1": "Blue gradient (classic)", "taskbar.v2": "Line-art A (new)",
+          "taskbar.hint": "Tray / taskbar icon updates immediately; reopen Aaim if the desktop does not refresh.",
+          "taskbar.saved": "Taskbar icon switched", "taskbar.failed": "Switch failed" },
+    ja: { "taskbar.title": "タスクバーアイコン", "taskbar.v1": "青いグラデーション（旧版）", "taskbar.v2": "線画 A（新版）",
+          "taskbar.hint": "切り替えるとトレイ／タスクバーのアイコンがすぐ更新されます。反映されない場合は Aaim を再起動してください。",
+          "taskbar.saved": "アイコンを切り替えました", "taskbar.failed": "切り替えに失敗しました" },
+    fr: { "taskbar.title": "Icône de la barre des tâches", "taskbar.v1": "Dégradé bleu (ancien)", "taskbar.v2": "A en traits (nouveau)",
+          "taskbar.hint": "L'icône se met à jour immédiatement ; rouvrez Aaim si le bureau ne l'actualise pas.",
+          "taskbar.saved": "Icône changée", "taskbar.failed": "Échec du changement" },
+    es: { "taskbar.title": "Icono de la barra de tareas", "taskbar.v1": "Degradado azul (clásico)", "taskbar.v2": "A en líneas (nuevo)",
+          "taskbar.hint": "El icono se actualiza al instante; vuelve a abrir Aaim si el escritorio no lo refresca.",
+          "taskbar.saved": "Icono cambiado", "taskbar.failed": "Error al cambiar" }
+  };
+  for (var l in add) if (window.AAIM_I18N && window.AAIM_I18N[l])
+    for (var k in add[l]) window.AAIM_I18N[l][k] = add[l][k];
+})();
