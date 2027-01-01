@@ -39,6 +39,7 @@ object CoreTests {
             testToolOutput()
             testConfig()
             testSilenceTokens()
+            testTaskMarker()
         } finally {
             System.setProperty("user.home", oldHome)
             tmp.deleteRecursively()
@@ -152,6 +153,23 @@ object CoreTests {
         check(a.first && a.second.isEmpty(), "变形状态标记应触发静默，不投递给用户")
         val b = Automation.stripSilenceTokens("发现 2 个中断任务：磁盘清理\nAIM_TASK_DONE")
         check(!b.first && b.second == "发现 2 个中断任务：磁盘清理", "标记行应从可见内容中清除")
+    }
+
+    private fun testTaskMarker() {
+        check(TaskMarker.detect("正文里提到 AIM_TASK_DONE 但不是结尾") == null,
+            "正文引用完成标记不能误判任务完成")
+        check(TaskMarker.detect("已处理。\n\nAIM_TASK_DONE") == "done",
+            "末行独立完成标记应生效")
+        check(TaskMarker.detect("正在等待确认\nAIM_TASK_PENDING: 请确认后继续") == "pending",
+            "末行带说明的待办标记应生效")
+        check(TaskMarker.detect("AIM_TASK_PENDING") == null,
+            "缺少待办说明的标记不能当作有效状态")
+        check(TaskMarker.detect("最后以 AIM_TASK_DONE 作为标记说明") == null,
+            "正文中引用协议标记不应误判为已完成")
+        check(TaskMarker.detect("结果已验证\nAIM_TASK_DONE") == "done",
+            "结尾独立完成标记应识别为完成")
+        check(TaskMarker.detect("结果待确认\nAIM_TASK_PENDING: 等待用户确认") == "pending",
+            "结尾独立待办标记应识别为待处理")
     }
 
     private fun testConfig() {

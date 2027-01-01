@@ -15,9 +15,11 @@ object TaskMarker {
     const val PENDING = "AIM_TASK_PENDING"
 
     fun detect(text: String?): String? {
-        val t = text.orEmpty()
-        if (t.contains(DONE)) return "done"
-        if (t.contains(PENDING)) return "pending"
+        // 标记只在最终正文独立成行时生效；正文中讨论协议/引用示例不能误报完成。
+        val lines = text.orEmpty().lineSequence().map { it.trim() }.toList()
+        val marker = lines.lastOrNull { it.isNotEmpty() } ?: return null
+        if (marker == DONE) return "done"
+        if (marker.startsWith("$PENDING:") && marker.length > PENDING.length + 1) return "pending"
         return null
     }
 

@@ -988,7 +988,11 @@ class Agent(@Volatile var cfg: Config) {
                     streamedThinking = outcome.thinking
                     thinkingStreamed = outcome.thinkingStreamed
                     toolGenIds = outcome.toolGenIds
+                    // 只要有一次正常响应，就把中转站自动重试的计数全部清零；
+                    // 长任务里后续再遇到临时失败可重新享有完整重试次数。
                     netRetries = 0
+                    netRetriesTotal = 0
+                    quotaRetries = 0
                 } catch (t: Throwable) {
                     if (turn.stopped.get() || t is kotlinx.coroutines.CancellationException) throw t
                     // 个别接口要求历史完整 reasoning_content 时，恢复完整历史思考重试一次。
@@ -1285,6 +1289,9 @@ class Agent(@Volatile var cfg: Config) {
                                 }
                                 val out = try {
                                     tools.asTurn(turn.id, turn.sid) { ToolArgs.execute(tools, r) }
+                                } catch (t: Throwable) {
+                                    if (t is kotlinx.coroutines.CancellationException) throw t
+                                    "ERROR: 工具 ${r.name()} 执行失败：${t.message ?: t.javaClass.simpleName}"
                                 } finally {
                                     tools.setProgressSink(null)
                                 }
