@@ -1,5 +1,10 @@
 # Aaim 更新日志
 
+## 1.4.99
+
+- **修复心跳配置无法保存**：后台心跳巡检会自动更新 scratch 留言与 `scratch_revision`，前端保存间隔/提示等字段时带回的旧 revision 被误判为版本冲突。现在 scratch 内容未变化时不校验旧 revision、也不白白递增 revision；仅当用户确实修改了留言且版本冲突时才拒绝，并在界面自动同步最新 revision 后提示再保存。
+
+
 ## 1.4.98
 
 - **明确提示 4sAPI 中转站不返回深度思考**：实测 4sAPI 全部模型即使请求 `reasoning.summary=auto/concise/detailed`，`reasoning_tokens` 仍为 0 且不输出思考摘要；首次确认无思考时给出一次性说明（对话与工具不受影响），设置 → 模型显示提示并建议切换到支持思考的官方接口。
